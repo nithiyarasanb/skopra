@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { NetworkVpnPage } from "@/pages/NetworkVpnPage";
 import { useAuthStore } from "@/store/useAuthStore";
 import { DEFAULT_FEATURES, useFeatureStore } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 describe("Phase 13 OpenVPN3 Connect / Disconnect / Cancel UI", () => {
   beforeEach(() => {
@@ -13,7 +13,7 @@ describe("Phase 13 OpenVPN3 Connect / Disconnect / Cancel UI", () => {
         f.id === "vpnManager" ? { ...f, enabled: true } : { ...f }
       ),
     });
-    useSentinelStore.setState({
+    useSkopraStore.setState({
       theme: "blue",
       network: null,
       networkEvents: [],
@@ -73,7 +73,7 @@ describe("Phase 13 OpenVPN3 Connect / Disconnect / Cancel UI", () => {
 
   it("renders per-profile Connect / Cancel / OAuth step and audited VPN history", () => {
     const cancelMock = vi.fn().mockResolvedValue(undefined);
-    useSentinelStore.setState({ cancelVpnConnect: cancelMock });
+    useSkopraStore.setState({ cancelVpnConnect: cancelMock });
 
     render(<NetworkVpnPage />);
 

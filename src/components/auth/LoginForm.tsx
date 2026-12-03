@@ -50,14 +50,14 @@ export function LoginForm({ subtitle = "Locked. Enter your password to continue.
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" data-testid="login-form">
         <div className="space-y-1.5">
           <label
-            htmlFor="strix-login-pw"
+            htmlFor="skopra-login-pw"
             className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]"
           >
             Password
           </label>
           <div className="relative">
             <Input
-              id="strix-login-pw"
+              id="skopra-login-pw"
               type={show ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}

@@ -1,7 +1,17 @@
 {
-  "name": "ubuntu-sentinel-ui",
+  "name": "skopra-ui",
   "private": true,
   "version": "0.1.0",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Nithiyarasan",
+    "email": "nithiyarasan@tible.com",
+    "url": "https://github.com/nithiyarasanb"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nithiyarasanb/skopra.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite --port 1420 --strictPort",

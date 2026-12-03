@@ -52,7 +52,7 @@ export function AuthSettings() {
       setCurrentPw("");
       setNewPw("");
       setConfirmPw("");
-      setFeedback("Local Strix unlock password updated.");
+      setFeedback("Local Skopra unlock password updated.");
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : String(err));
     }
@@ -175,7 +175,7 @@ export function AuthSettings() {
         open={confirmPwOpen}
         onOpenChange={setConfirmPwOpen}
         title="Confirm Password Change"
-        description="Re-hash and replace ~/.config/ubuntu-sentinel/auth.toml with your new Argon2id verifier?"
+        description="Re-hash and replace ~/.config/skopra/auth.toml with your new Argon2id verifier?"
         confirmLabel="Change Password"
         onConfirm={() => void submitChangePw()}
       />
@@ -186,7 +186,7 @@ export function AuthSettings() {
           if (!open) setPendingRequired(null);
         }}
         title="Require Local Login?"
-        description="Locks Strix automatically on launch and sleep resume."
+        description="Locks Skopra automatically on launch and sleep resume."
         confirmLabel="Require Login"
         onConfirm={() => {
           setPendingRequired(null);
@@ -209,7 +209,7 @@ export function AuthSettings() {
           <DialogHeader>
             <DialogTitle>Disable Local Login Gate?</DialogTitle>
             <DialogDescription>
-              Allows Strix to open unlocked without prompting for your password. Enter your current password to confirm.
+              Allows Skopra to open unlocked without prompting for your password. Enter your current password to confirm.
             </DialogDescription>
           </DialogHeader>
           <Input

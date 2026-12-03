@@ -3,7 +3,7 @@ import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useFeatureStore } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type { FeatureId } from "@/types/telemetry";
 
 interface FeatureGateProps {
@@ -14,7 +14,7 @@ interface FeatureGateProps {
 
 export function FeatureGate({ feature, children, compact = false }: FeatureGateProps) {
   const def = useFeatureStore((s) => s.features.find((f) => f.id === feature));
-  const setActiveSection = useSentinelStore((s) => s.setActiveSection);
+  const setActiveSection = useSkopraStore((s) => s.setActiveSection);
 
   if (def?.enabled) {
     return <>{children}</>;

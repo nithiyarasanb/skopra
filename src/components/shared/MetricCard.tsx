@@ -57,7 +57,7 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        "sentinel-card rounded-lg border bg-[var(--card)] p-3.5 hover:border-[var(--border-strong)]",
+        "skopra-card rounded-lg border bg-[var(--card)] p-3.5 hover:border-[var(--border-strong)]",
         accentBorder,
         className
       )}

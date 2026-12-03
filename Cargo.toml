@@ -1,17 +1,19 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/sentinel-core",
-    "crates/sentinel-storage",
-    "crates/sentinel-collectors",
-    "crates/sentinel-alerts",
+    "crates/skopra-core",
+    "crates/skopra-storage",
+    "crates/skopra-collectors",
+    "crates/skopra-alerts",
     "src-tauri",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
+authors = ["Nithiyarasan <nithiyarasan@tible.com>"]
+repository = "https://github.com/nithiyarasanb/skopra"
 
 [workspace.dependencies]
 tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "sync", "time", "process", "net", "io-util", "signal", "fs"] }
@@ -26,6 +28,8 @@ sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "migrate", "chr
 sysinfo = "0.33"
 procfs = "0.17"
 zbus = { version = "5.3", default-features = false, features = ["tokio"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+sha2 = "0.10"
 rtnetlink = "0.16"
 netlink-packet-route = "0.22"
 futures = "0.3"

@@ -3,17 +3,18 @@ import { AlertTriangle, X } from "lucide-react";
 import { getVisibleNavItems } from "@/lib/navRegistry";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useFeatureStore } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import { ToastHost } from "@/components/shared/ToastHost";
+import { IpLookupDrawer } from "@/components/firewall/IpLookupDrawer";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { MatrixRainCanvas } from "./MatrixRainCanvas";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const setActiveSection = useSentinelStore((s) => s.setActiveSection);
-  const refreshAll = useSentinelStore((s) => s.refreshAll);
-  const lastError = useSentinelStore((s) => s.lastError);
-  const clearError = useSentinelStore((s) => s.clearError);
+  const setActiveSection = useSkopraStore((s) => s.setActiveSection);
+  const refreshAll = useSkopraStore((s) => s.refreshAll);
+  const lastError = useSkopraStore((s) => s.lastError);
+  const clearError = useSkopraStore((s) => s.clearError);
   const features = useFeatureStore((s) => s.features);
   const lock = useAuthStore((s) => s.lock);
   const authRequired = useAuthStore((s) => s.required);
@@ -43,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       if (e.key === "/") {
         const searchEl = document.querySelector<HTMLInputElement>(
-          '[data-sentinel-search="true"]'
+          '[data-skopra-search="true"]'
         );
         if (searchEl) {
           e.preventDefault();
@@ -71,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [setActiveSection, refreshAll, features, lock, authRequired]);
 
   return (
-    <div className="sentinel-surface relative flex h-screen w-screen overflow-hidden bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="skopra-surface relative flex h-screen w-screen overflow-hidden bg-[var(--bg)] text-[var(--text-primary)]">
       <MatrixRainCanvas />
       <Sidebar />
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
@@ -94,6 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <main className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">{children}</main>
         <ToastHost />
+        <IpLookupDrawer />
       </div>
     </div>
   );

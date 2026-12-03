@@ -1,301 +1,280 @@
-import { useMemo, useState } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
-import { Lock, Search, Shield, ShieldAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Activity, AlertTriangle, Globe, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FirewallFacetsRail } from "@/components/firewall/FirewallFacetsRail";
+import { FirewallLogRows } from "@/components/firewall/FirewallLogRows";
+import { FirewallQueryBar } from "@/components/firewall/FirewallQueryBar";
+import { FirewallTimeHistogram } from "@/components/firewall/FirewallTimeHistogram";
 import { MetricCard } from "@/components/shared/MetricCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { DataTable } from "@/components/shared/DataTable";
-import { FirewallBurstChart } from "@/components/charts/FirewallBurstChart";
-import { formatDateTime } from "@/lib/utils";
-import type { FirewallEvent, FirewallIpSummary } from "@/types/telemetry";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { skopraApi } from "@/lib/tauri";
+import { useFeature } from "@/store/useFeatureStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
-export function FirewallPage({ embedded = false }: { embedded?: boolean } = {}) {
-  const status = useSentinelStore((s) => s.firewallStatus);
-  const events = useSentinelStore((s) => s.firewallEvents);
-  const ipSummaries = useSentinelStore((s) => s.firewallIpSummaries);
-  const fetchFirewallData = useSentinelStore((s) => s.fetchFirewallData);
+function appendLogqlExpr(current: string, expr: string): string {
+  const clean = current.trim();
+  if (!clean) return expr;
+  if (clean.includes(expr)) return clean;
+  return `${clean} ${expr}`;
+}
 
-  const [actionFilter, setActionFilter] = useState("ALL");
-  const [search, setSearch] = useState("");
-  const [hours, setHours] = useState(24);
+export function FirewallPage({ embedded = false }: { embedded?: boolean }) {
+  const status = useSkopraStore((s) => s.firewallStatus);
+  const summaries = useSkopraStore((s) => s.firewallIpSummaries);
+  const query = useSkopraStore((s) => s.firewallQuery);
+  const hours = useSkopraStore((s) => s.firewallQueryHours);
+  const result = useSkopraStore((s) => s.firewallQueryResult);
+  const loading = useSkopraStore((s) => s.firewallQueryLoading);
+  const legacyEvents = useSkopraStore((s) => s.firewallEvents);
+  const setFirewallQuery = useSkopraStore((s) => s.setFirewallQuery);
+  const setFirewallQueryHours = useSkopraStore((s) => s.setFirewallQueryHours);
+  const queryFirewallExplorer = useSkopraStore((s) => s.queryFirewallExplorer);
+  const exportFirewallLogs = useSkopraStore((s) => s.exportFirewallLogs);
+  const openIpLookup = useSkopraStore((s) => s.openIpLookup);
+  const pushToast = useSkopraStore((s) => s.pushToast);
 
-  const applyFilters = () => {
-    void fetchFirewallData({
-      action: actionFilter === "ALL" ? undefined : actionFilter,
-      search: search || undefined,
-      hours,
-    });
+  const dashboardsOn = useFeature("dashboards");
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    void queryFirewallExplorer({ query, hours });
+  }, []);
+
+  const displayedEvents = result ? result.events : legacyEvents;
+  const histogram = result?.histogram ?? [];
+  const facets = result?.facets ?? {
+    actions: [],
+    protocols: [],
+    destPorts: [],
+    sourceIps: [],
+    countries: [],
+    asns: [],
+    interfaces: [],
+    tcpFlags: [],
   };
 
-  const eventColumns = useMemo<ColumnDef<FirewallEvent, unknown>[]>(
-    () => [
-      {
-        accessorKey: "timestamp",
-        header: "Timestamp",
-        cell: (info) => (
-          <span className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
-            {formatDateTime(String(info.getValue()))}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "action",
-        header: "Action",
-        cell: ({ row }) => (
-          <StatusBadge
-            level={
-              row.original.action === "BLOCK"
-                ? "critical"
-                : row.original.action === "ALLOW"
-                  ? "ok"
-                  : "warning"
-            }
-            label={row.original.action}
-          />
-        ),
-      },
-      {
-        accessorKey: "sourceIp",
-        header: "Source IP",
-        cell: (info) => (
-          <span className="font-mono text-[var(--text-primary)]">{String(info.getValue())}</span>
-        ),
-      },
-      {
-        accessorKey: "sourcePort",
-        header: "SPT",
-        cell: (info) => (
-          <span className="font-mono text-[var(--text-secondary)] tabular-nums">
-            {info.getValue() != null ? String(info.getValue()) : "—"}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "destIp",
-        header: "Dest IP",
-        cell: (info) => (
-          <span className="font-mono text-[var(--text-secondary)]">{String(info.getValue())}</span>
-        ),
-      },
-      {
-        accessorKey: "destPort",
-        header: "DPT",
-        cell: (info) => (
-          <span className="font-mono text-[var(--accent)] tabular-nums">
-            {info.getValue() != null ? String(info.getValue()) : "—"}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "protocol",
-        header: "Proto",
-        cell: (info) => <span className="font-mono">{String(info.getValue())}</span>,
-      },
-      {
-        accessorKey: "interfaceIn",
-        header: "Iface",
-        cell: ({ row }) => (
-          <span className="font-mono text-[var(--text-secondary)]">
-            {row.original.interfaceIn ?? row.original.interfaceOut ?? "—"}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "repeatCount",
-        header: "Count",
-        cell: (info) => (
-          <span className="font-mono text-[var(--text-primary)] tabular-nums">
-            x{String(info.getValue())}
-          </span>
-        ),
-      },
-    ],
-    []
-  );
+  const handleAppendFilter = (expr: string) => {
+    const next = appendLogqlExpr(query, expr);
+    setFirewallQuery(next);
+    void queryFirewallExplorer({ query: next, hours });
+  };
 
-  const ipColumns = useMemo<ColumnDef<FirewallIpSummary, unknown>[]>(
-    () => [
-      {
-        accessorKey: "sourceIp",
-        header: "Source IP",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[var(--text-primary)]">{row.original.sourceIp}</span>
-            {row.original.isBurst && <StatusBadge level="critical" label="BURST" />}
-          </div>
-        ),
-      },
-      {
-        accessorKey: "blockCount",
-        header: "Blocked",
-        cell: (info) => (
-          <span className="font-mono text-[var(--crit)] tabular-nums">
-            {String(info.getValue())}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "allowCount",
-        header: "Allowed",
-        cell: (info) => (
-          <span className="font-mono text-[var(--ok)] tabular-nums">
-            {String(info.getValue())}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "topDestPorts",
-        header: "Target Ports",
-        cell: ({ row }) => (
-          <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-            {row.original.topDestPorts.join(", ") || "—"}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "lastSeen",
-        header: "Last Seen",
-        cell: (info) => (
-          <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-            {formatDateTime(String(info.getValue()))}
-          </span>
-        ),
-      },
-    ],
-    []
-  );
+  const handleExport = async (format: "json" | "csv" | "log", targetPath: string) => {
+    setFeedback(null);
+    try {
+      const saved = await exportFirewallLogs({ query, hours, format, targetPath });
+      setFeedback(`Exported ${format.toUpperCase()} query results cleanly to ${saved}`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handlePinToDashboard = async () => {
+    try {
+      const list = await skopraApi.listDashboards();
+      const target = list.find((d) => !d.builtin) ?? list[0];
+      if (!target) {
+        setFeedback("No dashboard available to pin panel.");
+        return;
+      }
+      const nextPanel = {
+        id: `fw-pin-${Date.now()}`,
+        title: query.trim() ? `Firewall: ${query.trim().slice(0, 32)}` : "Firewall Traffic Volume",
+        panelType: "bar" as const,
+        x: 0,
+        y: target.panels.reduce((acc, p) => Math.max(acc, p.y + p.h), 0),
+        w: 6,
+        h: 4,
+        unit: "events",
+        queries: [{ metric: "firewall_blocked_events", labels: {}, alias: "Blocked" }],
+        thresholds: [],
+      };
+      await skopraApi.saveDashboard({
+        ...target,
+        panels: [...target.panels, nextPanel],
+      });
+      pushToast({
+        category: "firewall",
+        severity: "info",
+        title: "Pinned to Dashboard",
+        body: `Added Firewall volume panel to "${target.title}".`,
+        target: "/dashboards",
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const burstCount = summaries.filter((s) => s.isBurst).length;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          {embedded ? (
-            <h2 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
-              Firewall Security &amp; UFW / Netfilter Monitoring
-            </h2>
-          ) : (
+      {!embedded && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
             <h1 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
-              Firewall Security &amp; UFW / Netfilter Monitoring
+              Firewall Log Explorer
             </h1>
-          )}
-          <p className="text-xs text-[var(--text-secondary)]">
-            Real-time UFW, kernel netfilter, and nftables event parsing with 7-day SQLite history
-          </p>
-        </div>
-        <StatusBadge level="ok" label="Read-Only Mode Enforced" />
-      </div>
-
-      {status?.permissionError && (
-        <div className="flex items-center gap-2 rounded-md border border-[var(--warn-border)] bg-[var(--warn-soft)] p-3 text-xs text-[var(--text-primary)]">
-          <Lock className="h-4 w-4 shrink-0 text-[var(--warn)]" />
-          <span>{status.permissionError}</span>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Grafana-style queryable netfilter/UFW + kernel journal explorer with cached PTR, ASN &amp; GeoIP lookup
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <StatusBadge
+              level={status?.readOnlyMode ? "ok" : "warning"}
+              label={status?.readOnlyMode ? "Read-Only Mode" : "Custom"}
+            />
+            <StatusBadge
+              level={status?.ufwActive ? "ok" : status?.ufwActive === false ? "warning" : "muted"}
+              label={
+                status?.ufwActive === true
+                  ? "UFW Active"
+                  : status?.ufwActive === false
+                    ? "UFW Inactive"
+                    : "UFW Status N/A"
+              }
+            />
+          </div>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {status?.permissionError && (
+        <div className="rounded-lg border border-[var(--warn-border)] bg-[var(--warn-soft)] p-3 text-xs text-[var(--text-primary)] flex items-start gap-2.5">
+          <Lock className="h-4 w-4 shrink-0 text-[var(--warn)] mt-0.5" />
+          <div>
+            <div className="font-semibold">Limited Access to {status.logPath}</div>
+            <div className="mt-1 text-[var(--text-secondary)]">{status.permissionError}</div>
+            <div className="mt-1 font-mono text-[11px] text-[var(--text-primary)]">
+              Tip: Kernel netfilter events from <code>journalctl -k</code> still stream when your user is in the <code>systemd-journal</code> or <code>adm</code> group.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {feedback && (
+        <div className="rounded-md border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
+          {feedback}
+        </div>
+      )}
+
+      {/* Compact KPI Row */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard
           title="Events (24h)"
-          value={status ? String(status.events24h) : "—"}
-          subtitle={status ? status.logPath : "/var/log/ufw.log"}
-          icon={<Shield className="h-3.5 w-3.5 text-[var(--accent)]" />}
+          value={String(status?.events24h ?? result?.totalMatched ?? 0)}
+          subtitle={`ufw.log + kernel journal`}
+          status="neutral"
+          icon={<Activity className="h-3.5 w-3.5 text-[var(--info)]" />}
         />
         <MetricCard
-          title="Blocked Attempts"
-          value={status ? String(status.blocked24h) : "—"}
-          subtitle="UFW BLOCK / DROP"
+          title="Blocked (24h)"
+          value={String(status?.blocked24h ?? 0)}
+          subtitle="DROP / BLOCK actions"
           status={(status?.blocked24h ?? 0) > 0 ? "warning" : "ok"}
           icon={<ShieldAlert className="h-3.5 w-3.5 text-[var(--crit)]" />}
         />
         <MetricCard
-          title="Allowed Events"
-          value={status ? String(status.allowed24h) : "—"}
-          subtitle="Explicitly logged ALLOW"
+          title="Allowed (24h)"
+          value={String(status?.allowed24h ?? 0)}
+          subtitle="Permitted connections"
           status="ok"
+          icon={<ShieldCheck className="h-3.5 w-3.5 text-[var(--ok)]" />}
         />
         <MetricCard
-          title="Blocking Bursts"
-          value={status ? String(status.activeBurstIps.length) : "0"}
-          subtitle={
-            status?.activeBurstIps.length
-              ? status.activeBurstIps.slice(0, 2).join(", ")
-              : "No burst IPs"
-          }
-          status={(status?.activeBurstIps.length ?? 0) > 0 ? "critical" : "ok"}
+          title="Active Bursts"
+          value={String(burstCount)}
+          subtitle={`${summaries.length} distinct source IPs`}
+          status={burstCount > 0 ? "critical" : "ok"}
+          icon={<AlertTriangle className="h-3.5 w-3.5 text-[var(--warn)]" />}
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Top Source IPs (BLOCK vs ALLOW)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <FirewallBurstChart summaries={ipSummaries} height={240} />
-          </CardContent>
-        </Card>
+      {/* Grafana Explore Query Bar */}
+      <FirewallQueryBar
+        query={query}
+        hours={hours}
+        loading={loading}
+        queryError={result?.queryError ?? null}
+        totalMatched={result?.totalMatched ?? displayedEvents.length}
+        onQueryChange={setFirewallQuery}
+        onHoursChange={setFirewallQueryHours}
+        onRun={(q, h) => void queryFirewallExplorer({ query: q ?? query, hours: h ?? hours })}
+        onExport={handleExport}
+        canPin={dashboardsOn}
+        onPinToDashboard={() => void handlePinToDashboard()}
+      />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>IP Grouping &amp; Repeated Connection Attempts</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <DataTable columns={ipColumns} data={ipSummaries} pageSize={6} />
-          </CardContent>
-        </Card>
-      </div>
-
+      {/* Volume Histogram */}
       <Card>
-        <CardHeader className="flex-wrap gap-3">
-          <CardTitle>Firewall Event Stream ({events.length})</CardTitle>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-52">
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-secondary)]" />
-              <Input
-                data-sentinel-search="true"
-                placeholder="Search IP, port, proto (/)"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && applyFilters()}
-                className="pl-8"
-              />
-            </div>
-
-            <Select value={actionFilter} onValueChange={setActionFilter}>
-              <SelectTrigger className="w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Actions</SelectItem>
-                <SelectItem value="BLOCK">BLOCK</SelectItem>
-                <SelectItem value="ALLOW">ALLOW</SelectItem>
-                <SelectItem value="AUDIT">AUDIT</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={String(hours)} onValueChange={(v) => setHours(Number(v))}>
-              <SelectTrigger className="w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1">1 Hour</SelectItem>
-                <SelectItem value="24">24 Hours</SelectItem>
-                <SelectItem value="168">7 Days</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button size="sm" variant="secondary" onClick={applyFilters}>
-              Apply
-            </Button>
-          </div>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            Firewall Log Volume Histogram
+          </CardTitle>
+          <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+            {histogram.length} buckets
+          </span>
         </CardHeader>
         <CardContent>
-          <DataTable columns={eventColumns} data={events} pageSize={15} globalFilter={search} />
+          <FirewallTimeHistogram buckets={histogram} height={145} />
         </CardContent>
       </Card>
+
+      {/* Explore Split Pane: Facets Rail + Stream Rows & Burst Watchlist */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="space-y-4 xl:col-span-3">
+          <FirewallFacetsRail
+            facets={facets}
+            onAppendFilter={handleAppendFilter}
+            onLookupIp={(ip) => void openIpLookup(ip)}
+          />
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Top Source IPs (24h)</CardTitle>
+              <span className="text-[11px] text-[var(--text-muted)]">{summaries.length}</span>
+            </CardHeader>
+            <CardContent className="space-y-1.5 text-xs">
+              {summaries.length === 0 ? (
+                <div className="py-4 text-center text-[var(--text-secondary)]">
+                  No active source IP groups yet.
+                </div>
+              ) : (
+                summaries.slice(0, 8).map((s) => (
+                  <div
+                    key={s.sourceIp}
+                    className="flex items-center justify-between gap-2 rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void openIpLookup(s.sourceIp)}
+                      className="inline-flex items-center gap-1 truncate font-mono text-[11px] text-[var(--accent)] hover:underline"
+                      title="Inspect IP Lookup"
+                    >
+                      <Globe className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{s.sourceIp}</span>
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono text-[10px] text-[var(--crit)]">
+                        {s.blockCount} blk
+                      </span>
+                      {s.isBurst && <StatusBadge level="critical" label="BURST" />}
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="xl:col-span-9">
+          <FirewallLogRows
+            events={displayedEvents}
+            onAppendFilter={handleAppendFilter}
+            onLookupIp={(ip) => void openIpLookup(ip)}
+          />
+        </div>
+      </div>
     </div>
   );
 }

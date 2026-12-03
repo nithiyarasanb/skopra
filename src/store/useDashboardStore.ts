@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { isTauriRuntime, sentinelApi } from "@/lib/tauri";
+import { isTauriRuntime, skopraApi } from "@/lib/tauri";
 import type {
   DashboardDef,
   MetricCatalogEntry,
@@ -118,8 +118,8 @@ export const useDashboardStore = create<DashboardStoreState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const [catalog, dashboards] = await Promise.all([
-        sentinelApi.getMetricCatalog(),
-        sentinelApi.listDashboards(),
+        skopraApi.getMetricCatalog(),
+        skopraApi.listDashboards(),
       ]);
       const hostHint = catalog.find((c) => c.knownLabels.host?.length)?.knownLabels.host?.[0];
       const activeId =
@@ -178,7 +178,7 @@ export const useDashboardStore = create<DashboardStoreState>((set, get) => ({
     const entries = await Promise.allSettled(
       targetDash.panels.map(async (panel: PanelDef) => {
         if (panel.queries.length === 0) return [panel.id, []] as const;
-        const series = await sentinelApi.queryMetrics({
+        const series = await skopraApi.queryMetrics({
           from,
           to,
           stepSecs,
@@ -201,7 +201,7 @@ export const useDashboardStore = create<DashboardStoreState>((set, get) => ({
   },
 
   saveDashboard: async (dashboard) => {
-    const saved = await sentinelApi.saveDashboard(dashboard);
+    const saved = await skopraApi.saveDashboard(dashboard);
     set((s) => ({
       dashboards: s.dashboards.some((d) => d.id === saved.id)
         ? s.dashboards.map((d) => (d.id === saved.id ? saved : d))
@@ -213,7 +213,7 @@ export const useDashboardStore = create<DashboardStoreState>((set, get) => ({
   },
 
   duplicateDashboard: async (sourceId, newTitle) => {
-    const copy = await sentinelApi.duplicateDashboard(sourceId, newTitle);
+    const copy = await skopraApi.duplicateDashboard(sourceId, newTitle);
     set((s) => ({
       dashboards: [...s.dashboards, copy],
       activeDashboardId: copy.id,
@@ -223,7 +223,7 @@ export const useDashboardStore = create<DashboardStoreState>((set, get) => ({
   },
 
   deleteDashboard: async (id, confirmed) => {
-    await sentinelApi.deleteDashboard(id, confirmed);
+    await skopraApi.deleteDashboard(id, confirmed);
     set((s) => {
       const remaining = s.dashboards.filter((d) => d.id !== id);
       return {

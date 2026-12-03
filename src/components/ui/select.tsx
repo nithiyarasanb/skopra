@@ -35,7 +35,7 @@ export const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "sentinel-card relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-md border border-[var(--border-strong)] bg-[var(--card)] text-[var(--text-primary)] shadow-lg",
+        "skopra-card relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-md border border-[var(--border-strong)] bg-[var(--card)] text-[var(--text-primary)] shadow-lg",
         position === "popper" && "translate-y-1",
         className
       )}

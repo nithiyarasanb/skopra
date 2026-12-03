@@ -41,16 +41,16 @@ export function SetPasswordForm() {
   return (
     <AuthCardShell
       subtitle="Linux observability and security console · Set local app password"
-      footer="Note: This local password locks the Strix console UI and IPC session only. It does not encrypt your Linux user account or kernel."
+      footer="Note: This local password locks the Skopra console UI and IPC session only. It does not encrypt your Linux user account or kernel."
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3" data-testid="set-password-form">
         <div className="space-y-1">
-          <label htmlFor="strix-init-pw" className="text-xs font-medium text-[var(--text-secondary)]">
+          <label htmlFor="skopra-init-pw" className="text-xs font-medium text-[var(--text-secondary)]">
             New Password
           </label>
           <div className="relative">
             <Input
-              id="strix-init-pw"
+              id="skopra-init-pw"
               type={show ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -72,11 +72,11 @@ export function SetPasswordForm() {
         <PasswordStrength password={password} />
 
         <div className="space-y-1">
-          <label htmlFor="strix-init-pw2" className="text-xs font-medium text-[var(--text-secondary)]">
+          <label htmlFor="skopra-init-pw2" className="text-xs font-medium text-[var(--text-secondary)]">
             Confirm Password
           </label>
           <Input
-            id="strix-init-pw2"
+            id="skopra-init-pw2"
             type={show ? "text" : "password"}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}

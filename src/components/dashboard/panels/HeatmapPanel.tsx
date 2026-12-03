@@ -3,11 +3,11 @@ import type { EChartsOption } from "echarts";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { readComputedChartPalette } from "@/lib/themes";
 import { formatTimestamp } from "@/lib/utils";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type { PanelRendererProps } from "./TimeSeriesPanel";
 
 export function HeatmapPanel({ panel, series }: PanelRendererProps) {
-  const theme = useSentinelStore((s) => s.theme);
+  const theme = useSkopraStore((s) => s.theme);
 
   const option = useMemo<EChartsOption>(() => {
     const p = readComputedChartPalette();

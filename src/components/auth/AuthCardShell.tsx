@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StrixLogo } from "@/components/shared/StrixLogo";
+import { SkopraLogo } from "@/components/shared/SkopraLogo";
 import { MatrixRainCanvas } from "@/components/layout/MatrixRainCanvas";
 
 interface AuthCardShellProps {
@@ -10,15 +10,12 @@ interface AuthCardShellProps {
 
 export function AuthCardShell({ subtitle, children, footer }: AuthCardShellProps) {
   return (
-    <div className="sentinel-surface relative flex min-h-screen w-screen items-center justify-center bg-[var(--bg)] p-4 text-[var(--text-primary)]">
+    <div className="skopra-surface relative flex min-h-screen w-screen items-center justify-center bg-[var(--bg)] p-4 text-[var(--text-primary)]">
       <MatrixRainCanvas />
-      <div className="relative z-10 w-full max-w-[420px] rounded-xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-xl">
+      <div className="relative z-10 w-full max-w-[420px] rounded-[var(--ui-radius-card)] border border-[var(--border)] bg-[var(--card)] p-8 shadow-xl">
         <div className="mb-6 flex flex-col items-center text-center">
-          <StrixLogo size={52} tone="signal" variant="unboxed" />
-          <h1 className="mt-3 text-lg font-bold tracking-[0.22em] text-[var(--text-primary)]">
-            STRIX
-          </h1>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">{subtitle}</p>
+          <SkopraLogo size={46} tone="signal" variant="wordmark" />
+          <p className="mt-2 text-xs text-[var(--text-secondary)]">{subtitle}</p>
         </div>
         {children}
         {footer && (

@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { StrixLogo } from "@/components/shared/StrixLogo";
+import { SkopraLogo } from "@/components/shared/SkopraLogo";
 import { useAuthStore } from "@/store/useAuthStore";
 import { LoginForm } from "./LoginForm";
 import { SetPasswordForm } from "./SetPasswordForm";
@@ -41,7 +41,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-3 bg-[var(--bg)] text-[var(--text-primary)]">
-        <StrixLogo size={48} tone="signal" />
+        <SkopraLogo size={48} tone="signal" />
         <p className="text-xs text-[var(--text-secondary)]">Checking local session...</p>
       </div>
     );

@@ -30,7 +30,7 @@ import {
 } from "@/lib/networkTopology";
 import { formatBytes, formatBytesPerSec, formatTimestamp } from "@/lib/utils";
 import { useFeature } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type { NavSection, NetworkInterfaceInfo } from "@/types/telemetry";
 import { FlowEdgeOverlay, type FlowEdgeSpec } from "./FlowEdgeOverlay";
 import { FlowLegendBar } from "./FlowLegendBar";
@@ -38,19 +38,19 @@ import { FlowNodeCard } from "./FlowNodeCard";
 import { InterfaceInspectorDrawer } from "./InterfaceInspectorDrawer";
 
 export function NetworkFlowDiagram() {
-  const system = useSentinelStore((s) => s.system);
-  const network = useSentinelStore((s) => s.network);
-  const dns = useSentinelStore((s) => s.dns);
-  const vpnSessions = useSentinelStore((s) => s.vpnSessions);
-  const services = useSentinelStore((s) => s.services);
-  const firewallStatus = useSentinelStore((s) => s.firewallStatus);
-  const dockerContainers = useSentinelStore((s) => s.dockerContainers);
-  const paused = useSentinelStore((s) => s.paused);
-  const theme = useSentinelStore((s) => s.theme);
-  const setActiveSection = useSentinelStore((s) => s.setActiveSection);
-  const setNetworkingTab = useSentinelStore((s) => s.setNetworkingTab);
-  const setSelectedServiceUnit = useSentinelStore((s) => s.setSelectedServiceUnit);
-  const setSelectedDockerContainerId = useSentinelStore((s) => s.setSelectedDockerContainerId);
+  const system = useSkopraStore((s) => s.system);
+  const network = useSkopraStore((s) => s.network);
+  const dns = useSkopraStore((s) => s.dns);
+  const vpnSessions = useSkopraStore((s) => s.vpnSessions);
+  const services = useSkopraStore((s) => s.services);
+  const firewallStatus = useSkopraStore((s) => s.firewallStatus);
+  const dockerContainers = useSkopraStore((s) => s.dockerContainers);
+  const paused = useSkopraStore((s) => s.paused);
+  const theme = useSkopraStore((s) => s.theme);
+  const setActiveSection = useSkopraStore((s) => s.setActiveSection);
+  const setNetworkingTab = useSkopraStore((s) => s.setNetworkingTab);
+  const setSelectedServiceUnit = useSkopraStore((s) => s.setSelectedServiceUnit);
+  const setSelectedDockerContainerId = useSkopraStore((s) => s.setSelectedDockerContainerId);
 
   const dockerEnabled = useFeature("dockerLogs");
   const servicesEnabled = useFeature("serviceMonitoring");

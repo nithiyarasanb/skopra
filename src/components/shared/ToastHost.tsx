@@ -1,10 +1,10 @@
 import { AlertOctagon, AlertTriangle, ArrowUpRight, Info, X } from "lucide-react";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function ToastHost() {
-  const toasts = useSentinelStore((s) => s.toasts);
-  const dismissToast = useSentinelStore((s) => s.dismissToast);
-  const navigateTarget = useSentinelStore((s) => s.navigateTarget);
+  const toasts = useSkopraStore((s) => s.toasts);
+  const dismissToast = useSkopraStore((s) => s.dismissToast);
+  const navigateTarget = useSkopraStore((s) => s.navigateTarget);
 
   if (toasts.length === 0) return null;
 
@@ -34,7 +34,7 @@ export function ToastHost() {
                 )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                    <span>Strix · {toast.category}</span>
+                    <span>Skopra · {toast.category}</span>
                     <span className="rounded border border-[var(--border)] bg-[var(--bg)] px-1 py-0 text-[9px] font-medium normal-case text-[var(--text-muted)]">
                       In-app
                     </span>

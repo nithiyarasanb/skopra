@@ -8,6 +8,7 @@ import {
   Network,
   ScrollText,
   Settings,
+  ShieldCheck,
 } from "lucide-react";
 import type { FeatureId, FeatureStateDto, NavSection } from "@/types/telemetry";
 
@@ -29,6 +30,13 @@ export const NAV_ITEMS: NavItemDef[] = [
     title: "Services",
     feature: "serviceMonitoring",
     icon: Layers,
+  },
+  {
+    id: "security",
+    label: "Security",
+    title: "Security & Antivirus",
+    feature: "securityScanner",
+    icon: ShieldCheck,
   },
   { id: "docker", label: "Docker", title: "Docker", feature: "dockerLogs", icon: Box },
   {

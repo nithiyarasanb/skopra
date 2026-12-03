@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function MatrixRainCanvas() {
-  const theme = useSentinelStore((s) => s.theme);
-  const matrixRainEnabled = useSentinelStore((s) => s.matrixRainEnabled);
+  const theme = useSkopraStore((s) => s.theme);
+  const matrixRainEnabled = useSkopraStore((s) => s.matrixRainEnabled);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
 

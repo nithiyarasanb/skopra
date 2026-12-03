@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { isTauriRuntime, sentinelApi } from "@/lib/tauri";
+import { isTauriRuntime, skopraApi } from "@/lib/tauri";
 import type { DockerLogBatch, DockerLogLine } from "@/types/telemetry";
 
 export const MAX_STREAM_TABS = 3;
@@ -122,7 +122,7 @@ export const useDockerLogStore = create<DockerLogStoreState>((set, get) => ({
 
     if (!isTauriRuntime()) return;
     try {
-      await sentinelApi.startDockerLogStream({
+      await skopraApi.startDockerLogStream({
         id: containerId,
         tail,
         since: since || undefined,
@@ -140,7 +140,7 @@ export const useDockerLogStore = create<DockerLogStoreState>((set, get) => ({
 
   closeStream: async (containerId) => {
     if (isTauriRuntime()) {
-      await sentinelApi.stopDockerLogStream(containerId).catch(() => {});
+      await skopraApi.stopDockerLogStream(containerId).catch(() => {});
     }
     set((state) => {
       const remaining = state.tabs.filter((t) => t.containerId !== containerId);
@@ -159,7 +159,7 @@ export const useDockerLogStore = create<DockerLogStoreState>((set, get) => ({
       tabs: state.tabs.map((t) => (t.containerId === containerId ? { ...t, paused } : t)),
     }));
     if (isTauriRuntime()) {
-      await sentinelApi.setDockerLogPaused(containerId, paused).catch(() => {});
+      await skopraApi.setDockerLogPaused(containerId, paused).catch(() => {});
     }
   },
 

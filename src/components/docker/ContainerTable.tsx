@@ -57,7 +57,7 @@ export function ContainerTable({
       <div className="relative">
         <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-muted)]" />
         <Input
-          data-sentinel-search="true"
+          data-skopra-search="true"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Filter containers..."

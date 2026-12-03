@@ -1,0 +1,17 @@
+[package]
+name = "skopra-alerts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+skopra-core = { path = "../skopra-core" }
+tokio.workspace = true
+serde.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zbus.workspace = true
+futures.workspace = true

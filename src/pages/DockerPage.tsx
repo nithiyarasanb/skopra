@@ -11,17 +11,17 @@ import { LogExportDialog } from "@/components/docker/LogExportDialog";
 import { formatDateTime } from "@/lib/utils";
 import { useDockerLogStore } from "@/store/useDockerLogStore";
 import { useFeature } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type { DockerLogLine } from "@/types/telemetry";
 
 export function DockerPage() {
   const enabled = useFeature("dockerLogs");
-  const dockerStatus = useSentinelStore((s) => s.dockerStatus);
-  const dockerContainers = useSentinelStore((s) => s.dockerContainers);
-  const dockerEvents = useSentinelStore((s) => s.dockerEvents);
-  const selectedDockerContainerId = useSentinelStore((s) => s.selectedDockerContainerId);
-  const setSelectedDockerContainerId = useSentinelStore((s) => s.setSelectedDockerContainerId);
-  const fetchDockerData = useSentinelStore((s) => s.fetchDockerData);
+  const dockerStatus = useSkopraStore((s) => s.dockerStatus);
+  const dockerContainers = useSkopraStore((s) => s.dockerContainers);
+  const dockerEvents = useSkopraStore((s) => s.dockerEvents);
+  const selectedDockerContainerId = useSkopraStore((s) => s.selectedDockerContainerId);
+  const setSelectedDockerContainerId = useSkopraStore((s) => s.setSelectedDockerContainerId);
+  const fetchDockerData = useSkopraStore((s) => s.fetchDockerData);
 
   const activeContainerId = useDockerLogStore((s) => s.activeContainerId);
   const openStream = useDockerLogStore((s) => s.openStream);

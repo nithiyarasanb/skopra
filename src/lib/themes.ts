@@ -1,56 +1,76 @@
 export type ThemeId =
+  | "skopra-dark"
+  | "skopra-light"
   | "blue"
   | "orange"
   | "matrix"
   | "midnight-oled"
-  | "daylight"
   | "high-contrast";
 
 export interface ThemePresetMeta {
   id: ThemeId;
   name: string;
   description: string;
+  styleGroup: "smooth" | "classic";
   isMandatory?: boolean;
 }
 
-export const THEME_STORAGE_KEY = "ubuntu-sentinel:theme";
-export const MATRIX_RAIN_STORAGE_KEY = "ubuntu-sentinel:matrix-rain";
+export const THEME_STORAGE_KEY = "skopra:theme";
+export const MATRIX_RAIN_STORAGE_KEY = "skopra:matrix-rain";
 
 export const THEME_PRESETS: ThemePresetMeta[] = [
   {
+    id: "skopra-dark",
+    name: "Skopra Smooth (Dark)",
+    description: "Official smooth dark observability canvas (#0B0F19 / #F97316) with pill nav & soft cards.",
+    styleGroup: "smooth",
+    isMandatory: true,
+  },
+  {
+    id: "skopra-light",
+    name: "Skopra Smooth (Light)",
+    description: "Official smooth light workspace (#FFFFFF / #EA580C) with WCAG AA contrast.",
+    styleGroup: "smooth",
+    isMandatory: true,
+  },
+  {
     id: "blue",
-    name: "Regular Blue",
-    description: "Default dark observability surface with electric blue accents.",
+    name: "Classic Blue (Old UI)",
+    description: "Compact classic dark observability layout with electric blue accents.",
+    styleGroup: "classic",
     isMandatory: true,
   },
   {
     id: "orange",
-    name: "Orange Code",
-    description: "Warm obsidian amber palette with outlined OpenVPN3 identity badges.",
+    name: "Classic Orange (Old UI)",
+    description: "Compact classic warm obsidian amber palette with outlined OpenVPN3 badges.",
+    styleGroup: "classic",
     isMandatory: true,
   },
   {
     id: "matrix",
-    name: "Matrix",
-    description: "Phosphor green CRT glow with JetBrains Mono typography.",
+    name: "Classic Matrix (Old UI)",
+    description: "Compact classic phosphor green CRT glow with JetBrains Mono typography.",
+    styleGroup: "classic",
     isMandatory: true,
   },
   {
     id: "midnight-oled",
     name: "Midnight OLED",
     description: "True-black OLED canvas with crisp cyan telemetry accents.",
-  },
-  {
-    id: "daylight",
-    name: "Daylight",
-    description: "High-legibility WCAG AA light interface for bright environments.",
+    styleGroup: "smooth",
   },
   {
     id: "high-contrast",
     name: "High Contrast",
     description: "Maximum edge definition and high-luminance status contrast.",
+    styleGroup: "classic",
   },
 ];
+
+export function isSmoothTheme(theme: ThemeId): boolean {
+  return theme === "skopra-dark" || theme === "skopra-light" || theme === "midnight-oled";
+}
 
 const ALLOWED_THEMES = new Set<ThemeId>(THEME_PRESETS.map((t) => t.id));
 
@@ -69,7 +89,7 @@ export function getInitialTheme(): ThemeId {
   } catch {
     // ignore storage errors
   }
-  return "blue";
+  return "skopra-dark";
 }
 
 export function applyThemeToDocument(theme: ThemeId): void {
@@ -107,6 +127,7 @@ export interface ComputedChartPalette {
   textPrimary: string;
   textSecondary: string;
   textMuted: string;
+  brand: string;
   accent: string;
   accentSoft: string;
   cta: string;
@@ -130,10 +151,11 @@ export function readComputedChartPalette(): ComputedChartPalette {
       textPrimary: "CanvasText",
       textSecondary: "GrayText",
       textMuted: "GrayText",
-    accent: "Highlight",
-    accentSoft: "Highlight",
-    cta: "Highlight",
-    ok: "Highlight",
+      brand: "Highlight",
+      accent: "Highlight",
+      accentSoft: "Highlight",
+      cta: "Highlight",
+      ok: "Highlight",
       warn: "Highlight",
       crit: "Highlight",
       info: "Highlight",
@@ -148,7 +170,8 @@ export function readComputedChartPalette(): ComputedChartPalette {
     styles.getPropertyValue(name).trim() || fallback;
 
   const accent = get("--accent");
-  const cta = get("--cta", get("--ovpn3", get("--warn")));
+  const brand = get("--brand", get("--cta", accent));
+  const cta = get("--cta", accent);
   const ok = get("--ok");
   const warn = get("--warn");
   const crit = get("--crit");
@@ -162,6 +185,7 @@ export function readComputedChartPalette(): ComputedChartPalette {
     textPrimary: get("--text-primary"),
     textSecondary: get("--text-secondary"),
     textMuted: get("--text-muted", get("--text-secondary")),
+    brand,
     accent,
     accentSoft: get("--accent-soft"),
     cta,
@@ -171,10 +195,10 @@ export function readComputedChartPalette(): ComputedChartPalette {
     info,
     series: [
       get("--series-1", accent),
-      get("--series-2", ok),
-      get("--series-3", warn),
-      get("--series-4", crit),
-      get("--series-5", info),
+      get("--series-2", info),
+      get("--series-3", ok),
+      get("--series-4", warn),
+      get("--series-5", crit),
       get("--series-6", accent),
     ],
     thresholdOk: get("--threshold-ok", ok),

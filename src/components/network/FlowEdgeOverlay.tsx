@@ -146,7 +146,7 @@ export function FlowEdgeOverlay({
         {(Object.keys(EDGE_COLOR_TOKEN) as FlowEdgeTone[]).map((tone) => (
           <marker
             key={tone}
-            id={`strix-arrow-${tone}`}
+            id={`skopra-arrow-${tone}`}
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
@@ -171,8 +171,8 @@ export function FlowEdgeOverlay({
               strokeWidth={p.strokeWidth}
               strokeOpacity={p.tone === "down" ? 0.45 : 0.85}
               strokeDasharray={p.tone === "down" ? "4 4" : undefined}
-              markerEnd={`url(#strix-arrow-${p.tone})`}
-              className={animate && p.active && p.tone !== "down" ? "strix-flow-line-active" : undefined}
+              markerEnd={`url(#skopra-arrow-${p.tone})`}
+              className={animate && p.active && p.tone !== "down" ? "skopra-flow-line-active" : undefined}
             />
             {p.label && (
               <g transform={`translate(${p.midX}, ${p.midY})`}>

@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge, severityToLevel } from "@/components/shared/StatusBadge";
 import { formatDateTime } from "@/lib/utils";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function AlertsPage() {
-  const alerts = useSentinelStore((s) => s.alerts);
-  const lastNotificationTest = useSentinelStore((s) => s.lastNotificationTest);
-  const acknowledgeAlert = useSentinelStore((s) => s.acknowledgeAlert);
-  const resolveAlert = useSentinelStore((s) => s.resolveAlert);
-  const sendTestNotification = useSentinelStore((s) => s.sendTestNotification);
+  const alerts = useSkopraStore((s) => s.alerts);
+  const lastNotificationTest = useSkopraStore((s) => s.lastNotificationTest);
+  const acknowledgeAlert = useSkopraStore((s) => s.acknowledgeAlert);
+  const resolveAlert = useSkopraStore((s) => s.resolveAlert);
+  const sendTestNotification = useSkopraStore((s) => s.sendTestNotification);
 
   const [tab, setTab] = useState<"all" | "active" | "acknowledged" | "resolved">("all");
 
@@ -51,7 +51,7 @@ export function AlertsPage() {
           }`}
         >
           {lastNotificationTest.desktopDelivered
-            ? `Ubuntu D-Bus notification #${lastNotificationTest.dbusNotificationId ?? "?"} sent (${lastNotificationTest.capabilities?.desktopEntryId ?? "Strix"})`
+            ? `Ubuntu D-Bus notification #${lastNotificationTest.dbusNotificationId ?? "?"} sent (${lastNotificationTest.capabilities?.desktopEntryId ?? "Skopra"})`
             : `Ubuntu desktop banner unavailable (${lastNotificationTest.error ?? lastNotificationTest.suppressedReason ?? "check notification daemon"})`}
           {lastNotificationTest.summary ? ` — ${lastNotificationTest.summary}` : ""}
         </div>

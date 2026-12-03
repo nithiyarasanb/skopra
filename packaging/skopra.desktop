@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Skopra
+GenericName=Linux Observability Console
+Comment=Monitor Linux system metrics, services, Docker logs, UFW firewall, DNS, VPN, and systemd logs
+Exec=/usr/bin/skopra
+Icon=skopra
+Terminal=false
+Categories=System;Monitor;Security;
+Keywords=monitor;observability;firewall;ufw;dns;vpn;journald;
+StartupNotify=true
+StartupWMClass=skopra

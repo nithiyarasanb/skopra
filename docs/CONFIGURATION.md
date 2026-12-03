@@ -1,6 +1,6 @@
 # Configuration Reference
 
-Configuration is stored at `~/.config/ubuntu-sentinel/config.toml` (mode `0600`, parent directory `0700`). Local authentication hash/salt is stored separately in `~/.config/ubuntu-sentinel/auth.toml` (`0600`).
+Configuration is stored at `~/.config/skopra/config.toml` (mode `0600`, parent directory `0700`). Local authentication hash/salt is stored separately in `~/.config/skopra/auth.toml` (`0600`).
 
 ## Sections
 
@@ -15,11 +15,17 @@ Configuration is stored at `~/.config/ubuntu-sentinel/config.toml` (mode `0600`,
   - `inodeWarnPct` (`85.0`) / `inodeCritPct` (`95.0`)
   - `firewallBurstCount` (`25`), `firewallBurstWindowSecs` (`60`), `alertCooldownSecs` (`300`).
 - **`[auth]`**:
-  - `required` (default `true`): enforce local Strix login/lock on startup & sleep resume.
+  - `required` (default `true`): enforce local Skopra login/lock on startup & sleep resume.
   - `idleLockMinutes` (default `10`, `0` = disabled): auto-lock inactivity timeout.
 - **`[features]`** (Single toggle registry; hot-reconciles collectors & tray without restart):
-  - Existing default **on**: `firewallMonitor = true`, `dnsDiagnostics = true`, `journalViewer = true`.
-  - Optional default **off**: `vpnManager = false`, `serviceMonitoring = false`, `dashboards = false`, `dockerLogs = false`.
+  - Default **on**: `firewallMonitor = true`, `dnsDiagnostics = true`, `journalViewer = true`, `serviceMonitoring = true` (auto-seeds installed critical Linux server daemons), `securityScanner = true`.
+  - Default **off**: `vpnManager = false`, `dashboards = false`, `dockerLogs = false`.
+- **`[author]`**:
+  - `name` (`"Nithiyarasan"`), `email` (`"nithiyarasan@tible.com"`), `githubUrl` (`"https://github.com/nithiyarasanb"`), `linkedinUrl`, `websiteUrl`, `otherProfiles`.
+- **`[securityScanner]`**:
+  - `enabled` (`true`), `scheduleMode` (`"daily"` | `"manual"` | `"hourly"` | `"weekly"`), `avEngine` (`"auto"` | `"native"` | `"clamav"` | `"both"`), `scanPaths`, `scanCves` (`true`), `cveOnlineLookup` (`true`), `maxFileSizeMb` (`50`), `notifyOnFindings` (`true`).
+- **`[network]`**:
+  - `pingTargets`, `ufwLogPath` (`"/var/log/ufw.log"`), `ipLookupMode` (`"hybrid"` | `"dns-asn-only"` | `"local-only"`), `ipLookupCacheHours` (`24`), `firewallCaptureJournalKernel` (`true`).
 - **`[vpn]`**:
   - `connectTimeoutSecs` (default `120`): bounded timeout for OpenVPN3 connect/OAuth flow.
   - `allowCompression` (default `"asym"`): automatically configures OpenVPN3 `--allow-compression` (`"asym"`, `"yes"`, or `"no"`) via D-Bus on import and connect.
@@ -34,10 +40,10 @@ Configuration is stored at `~/.config/ubuntu-sentinel/config.toml` (mode `0600`,
 
 ## Independent `systemd-journald` Retention
 
-Strix does **not** duplicate systemd logs into SQLite and does **not** overwrite `/etc/systemd/journald.conf`:
+Skopra does **not** duplicate systemd logs into SQLite and does **not** overwrite `/etc/systemd/journald.conf`:
 
 ```ini
-# /etc/systemd/journald.conf.d/99-sentinel-retention.conf
+# /etc/systemd/journald.conf.d/99-skopra-retention.conf
 [Journal]
 SystemMaxUse=500M
 MaxRetentionSec=7day

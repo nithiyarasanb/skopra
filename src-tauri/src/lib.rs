@@ -15,21 +15,21 @@ use tokio::sync::{mpsc, Mutex, Notify, RwLock};
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
-use sentinel_alerts::{
+use skopra_alerts::{
     run_dbus_action_listener, AlertEngine, DbusNotificationBackend, Notifier,
 };
-use sentinel_collectors::cpu_mem::CpuMemCollector;
-use sentinel_collectors::disk::DiskCollector;
-use sentinel_collectors::networking::network::NetworkCollector;
-use sentinel_collectors::networking::vpn::open_https_url_in_browser;
-use sentinel_collectors::networking::vpn_session::{RealOpenVpn3Backend, VpnSessionManager};
-use sentinel_collectors::services::docker::DockerLogStreamManager;
-use sentinel_collectors::system::{collect_host_info, watch_sleep_resume};
-use sentinel_core::{
+use skopra_collectors::cpu_mem::CpuMemCollector;
+use skopra_collectors::disk::DiskCollector;
+use skopra_collectors::networking::network::NetworkCollector;
+use skopra_collectors::networking::vpn::open_https_url_in_browser;
+use skopra_collectors::networking::vpn_session::{RealOpenVpn3Backend, VpnSessionManager};
+use skopra_collectors::services::docker::DockerLogStreamManager;
+use skopra_collectors::system::{collect_host_info, watch_sleep_resume};
+use skopra_core::{
     AlertRecord, AuthManager, ConfigManager, FeatureManager, NotificationConfig,
     SystemSnapshotBundle, TelemetryEvent, UiNavigatePayload,
 };
-use sentinel_storage::{RetentionManager, SentinelStorage};
+use skopra_storage::{RetentionManager, SkopraStorage};
 
 use crate::state::AppState;
 use crate::supervisor::CollectorSupervisor;
@@ -50,8 +50,8 @@ pub fn run() {
 
             let runtime_init = tauri::async_runtime::block_on(async {
                 let config_manager = ConfigManager::from_xdg()?;
-                let config = config_manager.load_or_create()?;
-                let storage = SentinelStorage::connect(&config_manager.db_path()).await?;
+                let mut config = config_manager.load_or_create()?;
+                let storage = SkopraStorage::connect(&config_manager.db_path()).await?;
                 let existing_alerts = storage.list_alerts(None).await.unwrap_or_default();
                 let alert_engine = Arc::new(Mutex::new(AlertEngine::new(existing_alerts)));
                 let auth_manager = Arc::new(AuthManager::new(
@@ -61,7 +61,19 @@ pub fn run() {
                 ));
                 let feature_manager = Arc::new(FeatureManager::new(&config.features));
 
-                Ok::<_, sentinel_core::SentinelError>((
+                // Auto-seed important server services on first run when ServiceMonitoring is enabled cleanly.
+                if config.service_targets.is_empty()
+                    && feature_manager.is_enabled(skopra_core::FeatureId::ServiceMonitoring)
+                {
+                    let seeded = skopra_collectors::services::systemd::auto_seed_important_server_units().await;
+                    if !seeded.is_empty() {
+                        info!(count = seeded.len(), "auto-seeded important server services for monitoring");
+                        config.service_targets = seeded;
+                        let _ = config_manager.save(&config);
+                    }
+                }
+
+                Ok::<_, skopra_core::SkopraError>((
                     config_manager,
                     config,
                     storage,
@@ -70,7 +82,7 @@ pub fn run() {
                     feature_manager,
                 ))
             })
-            .expect("failed initializing Strix core state");
+            .expect("failed initializing Skopra core state");
 
             let (config_manager, config, storage, alert_engine, auth_manager, feature_manager) =
                 runtime_init;
@@ -100,6 +112,8 @@ pub fn run() {
                 latest_firewall_status: Arc::new(RwLock::new(None)),
                 latest_services: Arc::new(RwLock::new(Vec::new())),
                 latest_docker: Arc::new(RwLock::new(Vec::new())),
+                active_scan_cancel: Arc::new(Mutex::new(None)),
+                latest_scan_progress: Arc::new(RwLock::new(None)),
                 paused: Arc::new(AtomicBool::new(false)),
                 sleeping: Arc::new(AtomicBool::new(false)),
                 shutdown: Arc::new(AtomicBool::new(false)),
@@ -152,6 +166,9 @@ pub fn run() {
             commands::get_firewall_events,
             commands::get_firewall_ip_summaries,
             commands::get_firewall_status,
+            commands::query_firewall_logs,
+            commands::lookup_ip_info,
+            commands::export_firewall_logs,
             commands::run_dns_diagnostics,
             commands::get_dns_history,
             commands::get_network_snapshot,
@@ -208,9 +225,15 @@ pub fn run() {
             commands::set_docker_log_paused,
             commands::export_docker_logs,
             commands::get_docker_events,
+            commands::get_author_license,
+            commands::get_security_overview,
+            commands::run_security_scan,
+            commands::cancel_security_scan,
+            commands::quarantine_av_finding,
+            commands::apply_cve_fix,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Strix");
+        .expect("error while running Skopra");
 }
 
 fn spawn_orchestrator(
@@ -430,6 +453,13 @@ fn spawn_orchestrator(
                     *state.latest_services.write().await = snaps.clone();
                     let _ = app_consumer.emit("telemetry://service", &snaps);
                 }
+                TelemetryEvent::ScanProgress(progress) => {
+                    *state.latest_scan_progress.write().await = Some(progress.clone());
+                    let _ = app_consumer.emit("telemetry://scan-progress", &progress);
+                }
+                TelemetryEvent::ScanCompleted(run) => {
+                    let _ = app_consumer.emit("telemetry://scan-completed", &run);
+                }
                 TelemetryEvent::AuthState(status) => {
                     let _ = app_consumer.emit("telemetry://auth", &status);
                 }
@@ -454,7 +484,7 @@ fn spawn_orchestrator(
                     if state.auth_manager.is_unlocked()
                         && state
                             .feature_manager
-                            .is_enabled(sentinel_core::FeatureId::DockerLogs)
+                            .is_enabled(skopra_core::FeatureId::DockerLogs)
                     {
                         let _ = app_consumer.emit("telemetry://docker-log", &batch);
                     }
@@ -607,7 +637,7 @@ pub(crate) async fn persist_and_notify_alerts(
         need_badge_update = true;
         let _ = state.storage.upsert_alert(&alert).await;
         let _ = app.emit("telemetry://alert", &alert);
-        if alert.state == sentinel_core::AlertState::Resolved {
+        if alert.state == skopra_core::AlertState::Resolved {
             let is_locked = !state.auth_manager.is_unlocked();
             let _ = state
                 .notifier

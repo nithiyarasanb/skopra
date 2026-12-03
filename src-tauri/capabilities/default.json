@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Least-privilege capability for Ubuntu Sentinel main desktop window",
+  "description": "Least-privilege capability for Skopra main desktop window",
   "windows": ["main"],
   "permissions": [
     "core:default",

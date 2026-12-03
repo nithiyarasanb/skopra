@@ -3,7 +3,7 @@ import type { EChartsOption } from "echarts";
 import { EChartBox } from "./EChartBox";
 import type { FirewallIpSummary } from "@/types/telemetry";
 import { readComputedChartPalette } from "@/lib/themes";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function FirewallBurstChart({
   summaries,
@@ -12,7 +12,7 @@ export function FirewallBurstChart({
   summaries: FirewallIpSummary[];
   height?: number;
 }) {
-  const theme = useSentinelStore((s) => s.theme);
+  const theme = useSkopraStore((s) => s.theme);
 
   const option = useMemo<EChartsOption>(() => {
     const p = readComputedChartPalette();

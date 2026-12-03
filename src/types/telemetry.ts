@@ -3,6 +3,7 @@ export type NavSection =
   | "system"
   | "network"
   | "services"
+  | "security"
   | "docker"
   | "dashboards"
   | "logs"
@@ -128,6 +129,24 @@ export interface FirewallEvent {
   sourceKind: string;
   repeatCount: number;
   rawSummary: string;
+  rawLine?: string;
+  hostname?: string | null;
+  packetLen?: number | null;
+  ttl?: number | null;
+  tos?: string | null;
+  ipId?: string | null;
+  tcpFlags?: string | null;
+  windowSize?: number | null;
+  fwMark?: string | null;
+  fields?: Record<string, string>;
+  srcIsPrivate?: boolean | null;
+  srcCountryCode?: string | null;
+  srcCountry?: string | null;
+  srcAsn?: string | null;
+  srcOrg?: string | null;
+  srcRdns?: string | null;
+  dstCountryCode?: string | null;
+  dstAsn?: string | null;
 }
 
 export interface FirewallIpSummary {
@@ -377,10 +396,54 @@ export interface StorageStats {
   dnsCount: number;
   networkEventsCount: number;
   alertsCount: number;
+  ipLookupCount?: number;
+  scanRunsCount?: number;
+  cveFindingsCount?: number;
   oldestRecordTs: string | null;
 }
 
-export interface SentinelConfig {
+export interface ProfileLink {
+  label: string;
+  url: string;
+}
+
+export interface AuthorConfig {
+  name: string;
+  email: string;
+  githubUrl: string;
+  linkedinUrl: string | null;
+  websiteUrl: string | null;
+  otherProfiles: ProfileLink[];
+}
+
+export interface AuthorLicenseInfo {
+  authorName: string;
+  email: string;
+  githubUrl: string;
+  linkedinUrl: string | null;
+  websiteUrl: string | null;
+  otherProfiles: ProfileLink[];
+  repositoryUrl: string;
+  licenseId: string;
+  licenseName: string;
+  copyrightNotice: string;
+  tagline: string;
+}
+
+export interface SecurityScannerConfig {
+  enabled: boolean;
+  scheduleMode: string;
+  intervalHours: number;
+  dailyHourUtc: number;
+  avEngine: string;
+  scanPaths: string[];
+  scanCves: boolean;
+  cveOnlineLookup: boolean;
+  maxFileSizeMb: number;
+  notifyOnFindings: boolean;
+}
+
+export interface SkopraConfig {
   intervals: {
     systemSecs: number;
     diskSecs: number;
@@ -416,6 +479,9 @@ export interface SentinelConfig {
   network: {
     pingTargets: string[];
     ufwLogPath: string;
+    ipLookupMode?: string;
+    ipLookupCacheHours?: number;
+    firewallCaptureJournalKernel?: boolean;
   };
   notifications: {
     enabled: boolean;
@@ -435,6 +501,8 @@ export interface SentinelConfig {
     autoModifyDns: boolean;
     exposeLocalApi: boolean;
   };
+  author?: AuthorConfig;
+  securityScanner?: SecurityScannerConfig;
   autostartEnabled: boolean;
   startMinimized: boolean;
   auth: {
@@ -470,6 +538,7 @@ export type FeatureId =
   | "journalViewer"
   | "vpnManager"
   | "serviceMonitoring"
+  | "securityScanner"
   | "dashboards"
   | "dockerLogs";
 
@@ -634,6 +703,7 @@ export type NotificationCategory =
   | "network"
   | "vpn"
   | "services"
+  | "security"
   | "docker"
   | "firewall"
   | "dns"
@@ -745,3 +815,137 @@ export interface DockerEventRecord {
 }
 
 export type DockerExportFormat = "txt" | "json" | "csv";
+
+export interface IpLookupRecord {
+  ip: string;
+  ipVersion: number;
+  isPrivate: boolean;
+  scope: string;
+  rdns: string | null;
+  asn: string | null;
+  org: string | null;
+  isp: string | null;
+  countryCode: string | null;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  cidr: string | null;
+  source: string;
+  lookedUpAt: string;
+  expiresAt: string;
+}
+
+export interface FirewallHistogramBucket {
+  timestamp: string;
+  total: number;
+  block: number;
+  allow: number;
+  audit: number;
+}
+
+export interface FacetCount {
+  value: string;
+  count: number;
+  label: string | null;
+}
+
+export interface FirewallFacets {
+  actions: FacetCount[];
+  protocols: FacetCount[];
+  destPorts: FacetCount[];
+  sourceIps: FacetCount[];
+  countries: FacetCount[];
+  asns: FacetCount[];
+  interfaces: FacetCount[];
+  tcpFlags: FacetCount[];
+}
+
+export interface FirewallQueryResult {
+  totalMatched: number;
+  events: FirewallEvent[];
+  histogram: FirewallHistogramBucket[];
+  facets: FirewallFacets;
+  normalizedQuery: string;
+  queryError: string | null;
+}
+
+export interface ClamAvStatus {
+  installed: boolean;
+  clamdRunning: boolean;
+  clamscanPath: string | null;
+  freshclamPath: string | null;
+  signatureVersion: string | null;
+  signatureUpdatedAt: string | null;
+  setupCommand: string;
+}
+
+export interface ScanProgressPayload {
+  runId: string;
+  stage: string;
+  currentPath: string | null;
+  filesScanned: number;
+  threatsFound: number;
+  cvesFound: number;
+  active: boolean;
+}
+
+export interface AvFinding {
+  id: string;
+  runId: string;
+  detectedAt: string;
+  engine: string;
+  ruleName: string;
+  severity: string;
+  filePath: string;
+  sha256: string | null;
+  summary: string;
+  recommendation: string;
+  fixCommand: string | null;
+  quarantined: boolean;
+  quarantinePath: string | null;
+}
+
+export interface CveFinding {
+  id: string;
+  runId: string;
+  detectedAt: string;
+  cveId: string;
+  packageName: string;
+  installedVersion: string;
+  fixedVersion: string | null;
+  severity: string;
+  cvssScore: number | null;
+  summary: string;
+  hasFix: boolean;
+  fixCommand: string | null;
+  recommendation: string;
+  source: string;
+}
+
+export interface ScanRunRecord {
+  id: string;
+  startedAt: string;
+  finishedAt: string | null;
+  trigger: string;
+  engine: string;
+  targets: string[];
+  status: string;
+  filesScanned: number;
+  threatsFound: number;
+  cvesFound: number;
+  summary: string;
+  error: string | null;
+}
+
+export interface SecurityOverviewDto {
+  clamav: ClamAvStatus;
+  scheduleEnabled: boolean;
+  scheduleMode: string;
+  nextRunAt: string | null;
+  lastRun: ScanRunRecord | null;
+  recentRuns: ScanRunRecord[];
+  avFindings: AvFinding[];
+  cveFindings: CveFinding[];
+  cveFixableCount: number;
+  cveCriticalCount: number;
+}

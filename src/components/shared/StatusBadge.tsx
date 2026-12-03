@@ -1,6 +1,6 @@
 import { AlertOctagon, AlertTriangle, CheckCircle2, Info, Shield } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export type BadgeLevel = "ok" | "warning" | "critical" | "orange" | "info" | "muted";
 
@@ -11,7 +11,7 @@ export function StatusBadge({
   level: BadgeLevel;
   label: string;
 }) {
-  const theme = useSentinelStore((s) => s.theme);
+  const theme = useSkopraStore((s) => s.theme);
 
   if (level === "orange") {
     const isOrangeTheme = theme === "orange";

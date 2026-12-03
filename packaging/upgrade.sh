@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Ubuntu Sentinel Safe Upgrade Script
-# Usage: ./upgrade.sh /path/to/ubuntu-sentinel_<version>_amd64.deb
+# Skopra Safe Upgrade Script
+# Usage: ./upgrade.sh /path/to/skopra_<version>_amd64.deb
 
 if [[ $# -ne 1 ]]; then
   echo "Usage: $0 <path-to-deb-package>" >&2
@@ -25,7 +25,7 @@ if [[ "${EUID}" -eq 0 && -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; the
 fi
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
-BACKUP_DIR="${TARGET_HOME}/.local/share/ubuntu-sentinel/backups/pre-upgrade-${STAMP}"
+BACKUP_DIR="${TARGET_HOME}/.local/share/skopra/backups/pre-upgrade-${STAMP}"
 
 echo "[upgrade] Creating pre-upgrade backup in ${BACKUP_DIR}..."
 if [[ "${EUID}" -eq 0 && -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]] && command -v runuser >/dev/null 2>&1; then
@@ -34,8 +34,8 @@ else
   HOME="${TARGET_HOME}" "${SCRIPT_DIR}/backup-restore.sh" backup "${BACKUP_DIR}" || true
 fi
 
-echo "[upgrade] Stopping running Ubuntu Sentinel desktop instance (if any)..."
-pkill -x ubuntu-sentinel || true
+echo "[upgrade] Stopping running Skopra desktop instance (if any)..."
+pkill -x skopra || true
 sleep 1
 
 ensure_apt_unlocked
@@ -48,5 +48,5 @@ else
 fi
 
 echo "[upgrade] Verifying installation..."
-which ubuntu-sentinel
+which skopra
 echo "[upgrade] Upgrade complete. Previous data preserved and backed up at ${BACKUP_DIR}."

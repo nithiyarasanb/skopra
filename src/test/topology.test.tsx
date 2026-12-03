@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NetworkFlowDiagram } from "@/components/network/NetworkFlowDiagram";
 import { buildNetworkTopologyModel } from "@/lib/networkTopology";
 import { DEFAULT_FEATURES, useFeatureStore } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type { NetworkSnapshot } from "@/types/telemetry";
 
 const SAMPLE_NETWORK: NetworkSnapshot = {
@@ -218,7 +218,7 @@ const SAMPLE_NETWORK: NetworkSnapshot = {
 describe("Phase 19 Network Flow & Topology Diagram", () => {
   beforeEach(() => {
     useFeatureStore.setState({ features: DEFAULT_FEATURES.map((f) => ({ ...f })) });
-    useSentinelStore.setState({
+    useSkopraStore.setState({
       theme: "blue",
       system: null,
       network: SAMPLE_NETWORK,

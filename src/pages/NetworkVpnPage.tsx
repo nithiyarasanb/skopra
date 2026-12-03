@@ -38,7 +38,7 @@ import type {
   NetworkInterfaceInfo,
   VpnConnection,
 } from "@/types/telemetry";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 function isOpenVpn3(vpn: VpnConnection): boolean {
   return vpn.provider.toLowerCase().includes("openvpn3");
@@ -64,25 +64,26 @@ const NETWORKING_TABS: Array<{
 ];
 
 export function NetworkVpnPage() {
-  const network = useSentinelStore((s) => s.network);
-  const networkEvents = useSentinelStore((s) => s.networkEvents);
-  const config = useSentinelStore((s) => s.config);
-  const openVpn3Profiles = useSentinelStore((s) => s.openVpn3Profiles);
-  const openVpn3AuthPrompt = useSentinelStore((s) => s.openVpn3AuthPrompt);
-  const vpnSessions = useSentinelStore((s) => s.vpnSessions);
-  const vpnEvents = useSentinelStore((s) => s.vpnEvents);
-  const theme = useSentinelStore((s) => s.theme);
-  const networkingTab = useSentinelStore((s) => s.networkingTab);
-  const setNetworkingTab = useSentinelStore((s) => s.setNetworkingTab);
-  const setActiveSection = useSentinelStore((s) => s.setActiveSection);
-  const importOpenVpn3Profile = useSentinelStore((s) => s.importOpenVpn3Profile);
-  const connectOpenVpn3Profile = useSentinelStore((s) => s.connectOpenVpn3Profile);
-  const disconnectOpenVpn3Profile = useSentinelStore((s) => s.disconnectOpenVpn3Profile);
-  const cancelVpnConnect = useSentinelStore((s) => s.cancelVpnConnect);
-  const removeOpenVpn3Profile = useSentinelStore((s) => s.removeOpenVpn3Profile);
-  const fetchVpnOAuthUrl = useSentinelStore((s) => s.fetchVpnOAuthUrl);
-  const openVpnOAuthUrl = useSentinelStore((s) => s.openVpnOAuthUrl);
-  const clearVpnAuthPrompt = useSentinelStore((s) => s.clearVpnAuthPrompt);
+  const network = useSkopraStore((s) => s.network);
+  const networkEvents = useSkopraStore((s) => s.networkEvents);
+  const config = useSkopraStore((s) => s.config);
+  const openVpn3Profiles = useSkopraStore((s) => s.openVpn3Profiles);
+  const openVpn3AuthPrompt = useSkopraStore((s) => s.openVpn3AuthPrompt);
+  const vpnSessions = useSkopraStore((s) => s.vpnSessions);
+  const vpnEvents = useSkopraStore((s) => s.vpnEvents);
+  const theme = useSkopraStore((s) => s.theme);
+  const networkingTab = useSkopraStore((s) => s.networkingTab);
+  const setNetworkingTab = useSkopraStore((s) => s.setNetworkingTab);
+  const setActiveSection = useSkopraStore((s) => s.setActiveSection);
+  const openIpLookup = useSkopraStore((s) => s.openIpLookup);
+  const importOpenVpn3Profile = useSkopraStore((s) => s.importOpenVpn3Profile);
+  const connectOpenVpn3Profile = useSkopraStore((s) => s.connectOpenVpn3Profile);
+  const disconnectOpenVpn3Profile = useSkopraStore((s) => s.disconnectOpenVpn3Profile);
+  const cancelVpnConnect = useSkopraStore((s) => s.cancelVpnConnect);
+  const removeOpenVpn3Profile = useSkopraStore((s) => s.removeOpenVpn3Profile);
+  const fetchVpnOAuthUrl = useSkopraStore((s) => s.fetchVpnOAuthUrl);
+  const openVpnOAuthUrl = useSkopraStore((s) => s.openVpnOAuthUrl);
+  const clearVpnAuthPrompt = useSkopraStore((s) => s.clearVpnAuthPrompt);
 
   const vpnManagerEnabled = useFeature("vpnManager");
   const firewallEnabled = useFeature("firewallMonitor");
@@ -230,11 +231,28 @@ export function NetworkVpnPage() {
       {
         accessorKey: "ipv4Addrs",
         header: "IPv4 / IPv6",
-        cell: ({ row }) => (
-          <span className="font-mono text-[11px] text-[var(--text-primary)]">
-            {[...row.original.ipv4Addrs, ...row.original.ipv6Addrs.slice(0, 1)].join(", ") || "—"}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const allIps = [...row.original.ipv4Addrs, ...row.original.ipv6Addrs.slice(0, 1)];
+          if (allIps.length === 0) return <span className="font-mono text-[11px]">—</span>;
+          return (
+            <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+              {allIps.map((cidr) => {
+                const rawIp = cidr.split("/")[0];
+                return (
+                  <button
+                    key={cidr}
+                    type="button"
+                    onClick={() => void openIpLookup(rawIp)}
+                    className="text-[var(--accent)] hover:underline"
+                    title={`Lookup IP ${rawIp}`}
+                  >
+                    {cidr}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        },
       },
       {
         accessorKey: "rxRateBps",
@@ -368,7 +386,7 @@ export function NetworkVpnPage() {
       {openVpn3AuthPrompt && (
         <div
           data-testid="openvpn3-oauth-banner"
-          className={`sentinel-card rounded-lg border p-3.5 text-xs space-y-2 ${ovpn3BorderClass} ${ovpn3CardBg}`}
+          className={`skopra-card rounded-lg border p-3.5 text-xs space-y-2 ${ovpn3BorderClass} ${ovpn3CardBg}`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -685,7 +703,17 @@ export function NetworkVpnPage() {
                               )}
                             </div>
                             <div className="pl-3 font-mono text-[10px] text-[var(--text-secondary)] truncate">
-                              {iface.ipv4Addrs[0] ?? "no ipv4"}
+                              {iface.ipv4Addrs[0] ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void openIpLookup(iface.ipv4Addrs[0].split("/")[0])}
+                                  className="text-[var(--accent)] hover:underline"
+                                >
+                                  {iface.ipv4Addrs[0]}
+                                </button>
+                              ) : (
+                                "no ipv4"
+                              )}
                             </div>
                           </div>
                           <div className="text-right font-mono text-[10px] text-[var(--text-primary)] tabular-nums shrink-0">
@@ -797,7 +825,13 @@ export function NetworkVpnPage() {
                     key={p.target}
                     className="flex items-center justify-between rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs"
                   >
-                    <span className="font-mono text-[var(--accent)]">{p.target}</span>
+                    <button
+                      type="button"
+                      onClick={() => void openIpLookup(p.target)}
+                      className="font-mono text-[var(--accent)] hover:underline"
+                    >
+                      {p.target}
+                    </button>
                     <span className="font-mono text-[var(--text-primary)] tabular-nums">
                       {p.received}/{p.transmitted} rx · {p.packetLossPct.toFixed(0)}% loss ·{" "}
                       {p.avgLatencyMs != null ? `${p.avgLatencyMs.toFixed(1)} ms` : "timeout"}
@@ -865,7 +899,7 @@ export function NetworkVpnPage() {
         }
         description={
           pendingAction?.kind === "import"
-            ? `This imports the .ovpn configuration into OpenVPN3's D-Bus daemon with allow-compression='${compressionMode}' (without storing credentials in Strix).`
+            ? `This imports the .ovpn configuration into OpenVPN3's D-Bus daemon with allow-compression='${compressionMode}' (without storing credentials in Skopra).`
             : pendingAction?.kind === "connect"
               ? "Starts the OpenVPN3 tunnel and opens your browser if OAuth2 authentication is requested."
               : pendingAction?.kind === "disconnect"

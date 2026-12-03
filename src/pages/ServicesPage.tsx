@@ -8,20 +8,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatBytes, formatBytesPerSec, formatDuration } from "@/lib/utils";
 import { useFeature } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import { ServiceDetailPage } from "./ServiceDetailPage";
 
 export function ServicesPage() {
   const enabled = useFeature("serviceMonitoring");
-  const services = useSentinelStore((s) => s.services);
-  const serviceCandidates = useSentinelStore((s) => s.serviceCandidates);
-  const serviceDetail = useSentinelStore((s) => s.serviceDetail);
-  const selectedServiceUnit = useSentinelStore((s) => s.selectedServiceUnit);
-  const setSelectedServiceUnit = useSentinelStore((s) => s.setSelectedServiceUnit);
-  const fetchServicesData = useSentinelStore((s) => s.fetchServicesData);
-  const fetchServiceDetail = useSentinelStore((s) => s.fetchServiceDetail);
-  const saveServiceTarget = useSentinelStore((s) => s.saveServiceTarget);
-  const deleteServiceTarget = useSentinelStore((s) => s.deleteServiceTarget);
+  const services = useSkopraStore((s) => s.services);
+  const serviceCandidates = useSkopraStore((s) => s.serviceCandidates);
+  const serviceDetail = useSkopraStore((s) => s.serviceDetail);
+  const selectedServiceUnit = useSkopraStore((s) => s.selectedServiceUnit);
+  const setSelectedServiceUnit = useSkopraStore((s) => s.setSelectedServiceUnit);
+  const fetchServicesData = useSkopraStore((s) => s.fetchServicesData);
+  const fetchServiceDetail = useSkopraStore((s) => s.fetchServiceDetail);
+  const saveServiceTarget = useSkopraStore((s) => s.saveServiceTarget);
+  const deleteServiceTarget = useSkopraStore((s) => s.deleteServiceTarget);
 
   const [newUnit, setNewUnit] = useState("");
   const [discoverFilter, setDiscoverFilter] = useState("");

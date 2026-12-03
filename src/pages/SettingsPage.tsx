@@ -23,30 +23,31 @@ import {
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { AuthSettings } from "@/components/settings/AuthSettings";
+import { AuthorLicenseSettings } from "@/components/settings/AuthorLicenseSettings";
 import { FeaturesSettings } from "@/components/settings/FeaturesSettings";
 import { NotificationsSettings } from "@/components/settings/NotificationsSettings";
-import { sentinelApi } from "@/lib/tauri";
+import { skopraApi } from "@/lib/tauri";
 import { THEME_PRESETS } from "@/lib/themes";
 import { formatBytes, formatDateTime } from "@/lib/utils";
-import type { SentinelConfig } from "@/types/telemetry";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import type { SkopraConfig } from "@/types/telemetry";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function SettingsPage() {
-  const config = useSentinelStore((s) => s.config);
-  const storage = useSentinelStore((s) => s.storage);
-  const journalRetention = useSentinelStore((s) => s.journalRetention);
-  const theme = useSentinelStore((s) => s.theme);
-  const setTheme = useSentinelStore((s) => s.setTheme);
-  const matrixRainEnabled = useSentinelStore((s) => s.matrixRainEnabled);
-  const setMatrixRainEnabled = useSentinelStore((s) => s.setMatrixRainEnabled);
-  const updateConfig = useSentinelStore((s) => s.updateConfig);
-  const runRetentionCleanup = useSentinelStore((s) => s.runRetentionCleanup);
+  const config = useSkopraStore((s) => s.config);
+  const storage = useSkopraStore((s) => s.storage);
+  const journalRetention = useSkopraStore((s) => s.journalRetention);
+  const theme = useSkopraStore((s) => s.theme);
+  const setTheme = useSkopraStore((s) => s.setTheme);
+  const matrixRainEnabled = useSkopraStore((s) => s.matrixRainEnabled);
+  const setMatrixRainEnabled = useSkopraStore((s) => s.setMatrixRainEnabled);
+  const updateConfig = useSkopraStore((s) => s.updateConfig);
+  const runRetentionCleanup = useSkopraStore((s) => s.runRetentionCleanup);
 
-  const [draft, setDraft] = useState<SentinelConfig | null>(config);
+  const [draft, setDraft] = useState<SkopraConfig | null>(config);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [confirmAutostartOpen, setConfirmAutostartOpen] = useState(false);
   const [pendingAutostart, setPendingAutostart] = useState(false);
-  const [backupPath, setBackupPath] = useState("/tmp/strix-backup.db");
+  const [backupPath, setBackupPath] = useState("/tmp/skopra-backup.db");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -66,7 +67,7 @@ export function SettingsPage() {
   const applyAutostart = async () => {
     if (!draft) return;
     try {
-      const enabled = await sentinelApi.setAutostart(pendingAutostart, true);
+      const enabled = await skopraApi.setAutostart(pendingAutostart, true);
       setDraft({ ...draft, autostartEnabled: enabled });
       setStatusMsg(
         enabled
@@ -80,7 +81,7 @@ export function SettingsPage() {
 
   const doBackup = async () => {
     try {
-      const path = await sentinelApi.backupDatabase(backupPath);
+      const path = await skopraApi.backupDatabase(backupPath);
       setStatusMsg(`SQLite online backup written to ${path}`);
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : String(err));
@@ -159,7 +160,7 @@ export function SettingsPage() {
                   type="button"
                   data-testid={`theme-card-${preset.id}`}
                   onClick={() => setTheme(preset.id)}
-                  className={`sentinel-card rounded-lg border p-3 text-left transition-colors ${
+                  className={`skopra-card rounded-lg border p-3 text-left transition-colors ${
                     selected
                       ? "border-[var(--accent)] bg-[var(--accent-soft)]"
                       : "border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]"
@@ -194,9 +195,13 @@ export function SettingsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[var(--text-primary)]">
                       {preset.name}
-                      {preset.isMandatory ? " · Preset" : " · Optional"}
                     </span>
-                    {selected && <Check className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />}
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
+                        {preset.styleGroup === "smooth" ? "Smooth UI" : "Classic Old"}
+                      </span>
+                      {selected && <Check className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />}
+                    </div>
                   </div>
                   <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
                     {preset.description}
@@ -229,9 +234,11 @@ export function SettingsPage() {
 
       <AuthSettings />
 
+      <AuthorLicenseSettings />
+
       {!draft ? (
         <div className="rounded-lg border border-[var(--border)] bg-[var(--card)] py-10 text-center text-xs text-[var(--text-secondary)]">
-          Waiting for Strix configuration from desktop backend...
+          Waiting for Skopra configuration from desktop backend...
         </div>
       ) : (
         <>
@@ -335,13 +342,48 @@ export function SettingsPage() {
                     <SelectTrigger className="text-xs">
                       <SelectValue />
                     </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="asym">asym (Recommended)</SelectItem>
+                        <SelectItem value="yes">yes</SelectItem>
+                        <SelectItem value="no">no</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                <div>
+                  <label className="mb-1 block text-[var(--text-secondary)]">
+                    Firewall IP Lookup Mode
+                  </label>
+                  <Select
+                    value={draft.network.ipLookupMode ?? "hybrid"}
+                    onValueChange={(v) =>
+                      setDraft({
+                        ...draft,
+                        network: { ...draft.network, ipLookupMode: v },
+                      })
+                    }
+                  >
+                    <SelectTrigger className="text-xs" aria-label="IP lookup mode">
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="asym">asym (Recommended)</SelectItem>
-                      <SelectItem value="yes">yes</SelectItem>
-                      <SelectItem value="no">no</SelectItem>
+                      <SelectItem value="hybrid">Hybrid (PTR + Cymru ASN + GeoIP)</SelectItem>
+                      <SelectItem value="dns-asn-only">DNS PTR + Cymru ASN Only</SelectItem>
+                      <SelectItem value="local-only">Offline Local CIDR Only</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
+                <label className="col-span-2 flex items-center justify-between rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
+                  <span>Capture Kernel Netfilter Firewall Logs (journalctl -k)</span>
+                  <Switch
+                    checked={draft.network.firewallCaptureJournalKernel ?? true}
+                    onCheckedChange={(checked) =>
+                      setDraft({
+                        ...draft,
+                        network: { ...draft.network, firewallCaptureJournalKernel: checked },
+                      })
+                    }
+                  />
+                </label>
               </CardContent>
             </Card>
 
@@ -499,6 +541,10 @@ export function SettingsPage() {
                       {storage.alertsCount}
                     </div>
                     <div>
+                      Security &amp; Enrichment: ip_cache {storage.ipLookupCount ?? 0} · scans{" "}
+                      {storage.scanRunsCount ?? 0} · cves {storage.cveFindingsCount ?? 0}
+                    </div>
+                    <div>
                       Oldest record:{" "}
                       {storage.oldestRecordTs ? formatDateTime(storage.oldestRecordTs) : "none"}
                     </div>
@@ -549,7 +595,7 @@ export function SettingsPage() {
                       Start on Login (XDG Autostart)
                     </div>
                     <div className="text-[11px] text-[var(--text-secondary)]">
-                      Writes ~/.config/autostart/ubuntu-sentinel.desktop
+                      Writes ~/.config/autostart/skopra.desktop
                     </div>
                   </div>
                   <Switch
@@ -571,7 +617,7 @@ export function SettingsPage() {
                   </div>
                   <div className="text-[var(--text-secondary)]">
                     Recommended non-destructive configuration in{" "}
-                    <code>/etc/systemd/journald.conf.d/99-sentinel-retention.conf</code>:
+                    <code>/etc/systemd/journald.conf.d/99-skopra-retention.conf</code>:
                     <code className="ml-1 text-[var(--text-primary)]">
                       SystemMaxUse={draft.retention.journaldMaxUseMb}M MaxRetentionSec=
                       {draft.retention.retentionDays}day
@@ -595,7 +641,7 @@ export function SettingsPage() {
         open={confirmSaveOpen}
         onOpenChange={setConfirmSaveOpen}
         title="Confirm Configuration Update"
-        description="Apply updated collection intervals, retention policy, and alert thresholds to ~/.config/ubuntu-sentinel/config.toml?"
+        description="Apply updated collection intervals, retention policy, and alert thresholds to ~/.config/skopra/config.toml?"
         confirmLabel="Apply Settings"
         onConfirm={() => void saveSettings()}
       />
@@ -604,7 +650,7 @@ export function SettingsPage() {
         open={confirmAutostartOpen}
         onOpenChange={setConfirmAutostartOpen}
         title={pendingAutostart ? "Enable Startup on Login" : "Disable Startup on Login"}
-        description="Strix never modifies login autostart without explicit confirmation. Proceed?"
+        description="Skopra never modifies login autostart without explicit confirmation. Proceed?"
         confirmLabel="Confirm"
         onConfirm={() => void applyAutostart()}
       />

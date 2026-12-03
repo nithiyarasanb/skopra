@@ -13,12 +13,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useFeatureStore } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type {
   AlertSeverity,
   FeatureId,
   NotificationCategory,
-  SentinelConfig,
+  SkopraConfig,
 } from "@/types/telemetry";
 
 const CATEGORY_LIST: Array<{
@@ -31,6 +31,7 @@ const CATEGORY_LIST: Array<{
   { id: "network", label: "Network" },
   { id: "vpn", label: "VPN", feature: "vpnManager" },
   { id: "services", label: "Services", feature: "serviceMonitoring" },
+  { id: "security", label: "Security (AV/CVE)", feature: "securityScanner" },
   { id: "docker", label: "Docker", feature: "dockerLogs" },
   { id: "firewall", label: "Firewall", feature: "firewallMonitor" },
   { id: "dns", label: "DNS", feature: "dnsDiagnostics" },
@@ -41,14 +42,14 @@ export function NotificationsSettings({
   draft,
   onChange,
 }: {
-  draft: SentinelConfig["notifications"];
-  onChange: (next: SentinelConfig["notifications"]) => void;
+  draft: SkopraConfig["notifications"];
+  onChange: (next: SkopraConfig["notifications"]) => void;
 }) {
-  const notificationStatus = useSentinelStore((s) => s.notificationStatus);
-  const lastNotificationTest = useSentinelStore((s) => s.lastNotificationTest);
-  const fetchNotificationStatus = useSentinelStore((s) => s.fetchNotificationStatus);
-  const sendTestNotification = useSentinelStore((s) => s.sendTestNotification);
-  const muteNotifications = useSentinelStore((s) => s.muteNotifications);
+  const notificationStatus = useSkopraStore((s) => s.notificationStatus);
+  const lastNotificationTest = useSkopraStore((s) => s.lastNotificationTest);
+  const fetchNotificationStatus = useSkopraStore((s) => s.fetchNotificationStatus);
+  const sendTestNotification = useSkopraStore((s) => s.sendTestNotification);
+  const muteNotifications = useSkopraStore((s) => s.muteNotifications);
   const features = useFeatureStore((s) => s.features);
 
   useEffect(() => {
@@ -112,7 +113,7 @@ export function NotificationsSettings({
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
               Running as root can prevent GNOME/Ubuntu notification banners from appearing on your
-              desktop session bus. Launch Strix as your desktop user.
+              desktop session bus. Launch Skopra as your desktop user.
             </span>
           </div>
         )}
@@ -144,7 +145,7 @@ export function NotificationsSettings({
             <div className="min-w-0 space-y-0.5">
               <div>
                 {lastNotificationTest.desktopDelivered
-                  ? `Ubuntu D-Bus delivered notification #${lastNotificationTest.dbusNotificationId ?? "?"} (desktop-entry: ${lastNotificationTest.capabilities?.desktopEntryId ?? "Strix"})`
+                  ? `Ubuntu D-Bus delivered notification #${lastNotificationTest.dbusNotificationId ?? "?"} (desktop-entry: ${lastNotificationTest.capabilities?.desktopEntryId ?? "Skopra"})`
                   : `Desktop banner unavailable (${lastNotificationTest.error ?? lastNotificationTest.suppressedReason ?? "fallback toast used"})`}
               </div>
               {lastNotificationTest.summary && (
@@ -162,7 +163,7 @@ export function NotificationsSettings({
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-primary)]">
                 <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-                <span>Strix · Docker</span>
+                <span>Skopra · Docker</span>
                 <span className="font-normal text-[var(--text-muted)]">now</span>
               </div>
               <div className="font-mono text-[11px] text-[var(--text-primary)] truncate">
@@ -183,7 +184,7 @@ export function NotificationsSettings({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--ovpn3-text)]">
                 <span className="h-2 w-2 rounded-full bg-[var(--cta)]" />
-                <span>Strix · VPN</span>
+                <span>Skopra · VPN</span>
                 <span className="font-normal text-[var(--text-muted)]">OAuth2</span>
               </div>
               <Button
@@ -212,10 +213,10 @@ export function NotificationsSettings({
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                 <Lock className="h-3 w-3" />
-                <span>Strix · Alert (Locked Redacted Popup)</span>
+                <span>Skopra · Alert (Locked Redacted Popup)</span>
               </div>
               <div className="text-[11px] text-[var(--text-secondary)]">
-                New alert received while locked. Unlock Strix to inspect details.
+                New alert received while locked. Unlock Skopra to inspect details.
               </div>
             </div>
             <span className="rounded border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] shrink-0">
@@ -244,7 +245,7 @@ export function NotificationsSettings({
             <div>
               <div className="font-medium text-[var(--text-primary)]">Mirror Inside App</div>
               <div className="text-[10px] text-[var(--text-secondary)]">
-                Also show floating toasts inside Strix window
+                Also show floating toasts inside Skopra window
               </div>
             </div>
             <Switch

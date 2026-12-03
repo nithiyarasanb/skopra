@@ -5,17 +5,17 @@ use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
 
-use sentinel_core::{AlertSeverity, AlertState, FeatureId, UiNavigatePayload};
+use skopra_core::{AlertSeverity, AlertState, FeatureId, UiNavigatePayload};
 
 use crate::state::AppState;
 
-const TRAY_ID: &str = "sentinel-tray";
+const TRAY_ID: &str = "skopra-tray";
 
 pub fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = build_tray_menu(app)?;
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
-        .tooltip("Strix — Linux Observability")
+        .tooltip("Skopra — Linux Observability")
         .show_menu_on_left_click(false);
 
     if let Some(icon) = app.default_window_icon() {
@@ -50,9 +50,9 @@ pub fn rebuild_tray_menu(app: &AppHandle) {
 pub fn update_tray_critical_badge(app: &AppHandle, unacked_critical: usize) {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let tip = if unacked_critical == 0 {
-            "Strix — Linux Observability".to_string()
+            "Skopra — Linux Observability".to_string()
         } else {
-            format!("Strix — {unacked_critical} critical alerts")
+            format!("Skopra — {unacked_critical} critical alerts")
         };
         let _ = tray.set_tooltip(Some(&tip));
     }
@@ -67,12 +67,12 @@ fn build_tray_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wr
         None
     };
 
-    let show_item = MenuItemBuilder::with_id("show", "Open Strix").build(app)?;
+    let show_item = MenuItemBuilder::with_id("show", "Open Skopra").build(app)?;
     let pause_item = MenuItemBuilder::with_id("toggle_pause", "Pause / Resume Collection").build(app)?;
     let mute_1h = MenuItemBuilder::with_id("mute_1h", "Mute notifications (1h)").build(app)?;
     let mute_clear = MenuItemBuilder::with_id("mute_clear", "Unmute notifications").build(app)?;
-    let lock_item = MenuItemBuilder::with_id("lock_now", "Lock Strix (Ctrl+L)").build(app)?;
-    let quit_item = MenuItemBuilder::with_id("quit", "Quit Strix").build(app)?;
+    let lock_item = MenuItemBuilder::with_id("lock_now", "Lock Skopra (Ctrl+L)").build(app)?;
+    let quit_item = MenuItemBuilder::with_id("quit", "Quit Skopra").build(app)?;
 
     let mut builder = MenuBuilder::new(app).items(&[&show_item, &pause_item]);
     if let Some(ref prof) = last_vpn {

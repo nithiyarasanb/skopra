@@ -1,22 +1,24 @@
 [package]
-name = "ubuntu-sentinel"
+name = "skopra"
 version = "0.1.0"
-description = "Ubuntu Sentinel - Native Linux Monitoring and Observability Desktop Application"
-authors = ["Ubuntu Sentinel Contributors"]
+description = "Skopra — See everything. Miss nothing."
+authors = ["Nithiyarasan <nithiyarasan@tible.com>"]
+license = "Apache-2.0"
+repository = "https://github.com/nithiyarasanb/skopra"
 edition = "2021"
 
 [lib]
-name = "ubuntu_sentinel_lib"
+name = "skopra_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-sentinel-core = { path = "../crates/sentinel-core" }
-sentinel-storage = { path = "../crates/sentinel-storage" }
-sentinel-collectors = { path = "../crates/sentinel-collectors" }
-sentinel-alerts = { path = "../crates/sentinel-alerts" }
+skopra-core = { path = "../crates/skopra-core" }
+skopra-storage = { path = "../crates/skopra-storage" }
+skopra-collectors = { path = "../crates/skopra-collectors" }
+skopra-alerts = { path = "../crates/skopra-alerts" }
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tokio.workspace = true
 serde.workspace = true
@@ -25,4 +27,5 @@ chrono.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 tokio-util.workspace = true
+uuid.workspace = true
 zeroize.workspace = true

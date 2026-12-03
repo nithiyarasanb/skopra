@@ -132,7 +132,7 @@ export function FeaturesSettings() {
         }
         description={
           pendingToggle?.nextEnabled
-            ? `Starts background collection and exposes ${pendingToggle.feature.label} views immediately without restarting Strix. (${pendingToggle.feature.resourceNote})`
+            ? `Starts background collection and exposes ${pendingToggle.feature.label} views immediately without restarting Skopra. (${pendingToggle.feature.resourceNote})`
             : `Stops ${pendingToggle?.feature.label ?? ""} collectors within 2s, hides its sidebar/tray UI, and blocks related IPC commands. Historical rows remain safe.`
         }
         confirmLabel={pendingToggle?.nextEnabled ? "Enable Module" : "Disable Module"}

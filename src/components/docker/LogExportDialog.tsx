@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { sentinelApi } from "@/lib/tauri";
+import { skopraApi } from "@/lib/tauri";
 import type { DockerExportFormat, DockerLogLine } from "@/types/telemetry";
 
 export function LogExportDialog({
@@ -34,7 +34,7 @@ export function LogExportDialog({
 }) {
   const [format, setFormat] = useState<DockerExportFormat>("txt");
   const [destPath, setDestPath] = useState(
-    () => `~/Downloads/strix-docker-${containerName || "logs"}.txt`
+    () => `~/Downloads/skopra-docker-${containerName || "logs"}.txt`
   );
   const [includeSecrets, setIncludeSecrets] = useState(false);
   const [confirmUnmasked, setConfirmUnmasked] = useState(false);
@@ -45,7 +45,7 @@ export function LogExportDialog({
     setBusy(true);
     setResult(null);
     try {
-      const saved = await sentinelApi.exportDockerLogs({
+      const saved = await skopraApi.exportDockerLogs({
         lines: lines.slice(-2000),
         format,
         destPath,

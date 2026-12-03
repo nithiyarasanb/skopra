@@ -3,8 +3,8 @@ import type { EChartsOption } from "echarts";
 import { EChartBox } from "./EChartBox";
 import type { MetricHistoryPoint } from "@/types/telemetry";
 import { formatTimestamp } from "@/lib/utils";
-import { readComputedChartPalette } from "@/lib/themes";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { isSmoothTheme, readComputedChartPalette } from "@/lib/themes";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function CpuMemoryChart({
   data,
@@ -13,10 +13,11 @@ export function CpuMemoryChart({
   data: MetricHistoryPoint[];
   height?: number;
 }) {
-  const theme = useSentinelStore((s) => s.theme);
+  const theme = useSkopraStore((s) => s.theme);
 
   const option = useMemo<EChartsOption>(() => {
     const p = readComputedChartPalette();
+    const smooth = isSmoothTheme(theme);
     const labels = data.map((d) => formatTimestamp(d.timestamp));
     return {
       backgroundColor: "transparent",
@@ -50,12 +51,26 @@ export function CpuMemoryChart({
         {
           name: "CPU",
           type: "line",
-          smooth: 0.2,
+          smooth: smooth ? 0.35 : 0.2,
           showSymbol: false,
           data: data.map((d) => Number(d.cpuUsagePct.toFixed(1))),
-          lineStyle: { width: 2, color: p.accent },
+          lineStyle: { width: smooth ? 2.5 : 2, color: p.accent },
           itemStyle: { color: p.accent },
-          areaStyle: { color: p.accentSoft },
+          areaStyle: smooth
+            ? {
+                color: {
+                  type: "linear",
+                  x: 0,
+                  y: 0,
+                  x2: 0,
+                  y2: 1,
+                  colorStops: [
+                    { offset: 0, color: p.accentSoft },
+                    { offset: 1, color: "transparent" },
+                  ],
+                },
+              }
+            : { color: p.accentSoft },
           markLine: {
             symbol: ["none", "none"],
             silent: true,
@@ -72,11 +87,14 @@ export function CpuMemoryChart({
         {
           name: "Memory",
           type: "line",
-          smooth: 0.2,
+          smooth: smooth ? 0.35 : 0.2,
           showSymbol: false,
           data: data.map((d) => Number(d.ramUsagePct.toFixed(1))),
-          lineStyle: { width: 2, color: p.cta, type: "dotted" },
+          lineStyle: { width: 2, color: p.cta, type: smooth ? "solid" : "dotted" },
           itemStyle: { color: p.cta },
+          areaStyle: smooth
+            ? { opacity: 0.08, color: p.cta }
+            : undefined,
         },
       ],
     };

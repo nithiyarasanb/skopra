@@ -8,11 +8,11 @@ import { DataTable } from "@/components/shared/DataTable";
 import { CpuMemoryChart } from "@/components/charts/CpuMemoryChart";
 import { formatBytes, formatBytesPerSec } from "@/lib/utils";
 import type { DiskInfo, ProcessInfo } from "@/types/telemetry";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function SystemPage() {
-  const system = useSentinelStore((s) => s.system);
-  const history = useSentinelStore((s) => s.history);
+  const system = useSkopraStore((s) => s.system);
+  const history = useSkopraStore((s) => s.history);
   const [procFilter, setProcFilter] = useState("");
 
   const m = system?.metrics;
@@ -268,7 +268,7 @@ export function SystemPage() {
           <div className="relative w-64">
             <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-secondary)]" />
             <Input
-              data-sentinel-search="true"
+              data-skopra-search="true"
               placeholder="Filter processes (/)"
               value={procFilter}
               onChange={(e) => setProcFilter(e.target.value)}

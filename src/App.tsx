@@ -9,10 +9,11 @@ import { DockerPage } from "@/pages/DockerPage";
 import { LogsPage } from "@/pages/LogsPage";
 import { NetworkVpnPage } from "@/pages/NetworkVpnPage";
 import { OverviewPage } from "@/pages/OverviewPage";
+import { SecurityPage } from "@/pages/SecurityPage";
 import { ServicesPage } from "@/pages/ServicesPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { SystemPage } from "@/pages/SystemPage";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type { FeatureId, NavSection } from "@/types/telemetry";
 
 const ROUTE_SPECS: Record<NavSection, { Component: ComponentType; feature?: FeatureId }> = {
@@ -20,6 +21,7 @@ const ROUTE_SPECS: Record<NavSection, { Component: ComponentType; feature?: Feat
   system: { Component: SystemPage },
   network: { Component: NetworkVpnPage },
   services: { Component: ServicesPage, feature: "serviceMonitoring" },
+  security: { Component: SecurityPage, feature: "securityScanner" },
   docker: { Component: DockerPage, feature: "dockerLogs" },
   dashboards: { Component: DashboardsPage, feature: "dashboards" },
   logs: { Component: LogsPage, feature: "journalViewer" },
@@ -28,8 +30,8 @@ const ROUTE_SPECS: Record<NavSection, { Component: ComponentType; feature?: Feat
 };
 
 export function App() {
-  const activeSection = useSentinelStore((s) => s.activeSection);
-  const bootstrap = useSentinelStore((s) => s.bootstrap);
+  const activeSection = useSkopraStore((s) => s.activeSection);
+  const bootstrap = useSkopraStore((s) => s.bootstrap);
 
   useEffect(() => {
     let cleanup: (() => void) | undefined;

@@ -18,33 +18,34 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { findNavItem } from "@/lib/navRegistry";
-import { THEME_PRESETS, type ThemeId } from "@/lib/themes";
+import { isSmoothTheme, THEME_PRESETS, type ThemeId } from "@/lib/themes";
 import { useAuthStore } from "@/store/useAuthStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function TopBar() {
-  const activeSection = useSentinelStore((s) => s.activeSection);
-  const system = useSentinelStore((s) => s.system);
-  const paused = useSentinelStore((s) => s.paused);
-  const timeRangeHours = useSentinelStore((s) => s.timeRangeHours);
-  const setTimeRangeHours = useSentinelStore((s) => s.setTimeRangeHours);
-  const theme = useSentinelStore((s) => s.theme);
-  const setTheme = useSentinelStore((s) => s.setTheme);
-  const refreshAll = useSentinelStore((s) => s.refreshAll);
-  const togglePaused = useSentinelStore((s) => s.togglePaused);
-  const notificationStatus = useSentinelStore((s) => s.notificationStatus);
-  const muteNotifications = useSentinelStore((s) => s.muteNotifications);
-  const tauriConnected = useSentinelStore((s) => s.tauriConnected);
+  const activeSection = useSkopraStore((s) => s.activeSection);
+  const system = useSkopraStore((s) => s.system);
+  const paused = useSkopraStore((s) => s.paused);
+  const timeRangeHours = useSkopraStore((s) => s.timeRangeHours);
+  const setTimeRangeHours = useSkopraStore((s) => s.setTimeRangeHours);
+  const theme = useSkopraStore((s) => s.theme);
+  const setTheme = useSkopraStore((s) => s.setTheme);
+  const refreshAll = useSkopraStore((s) => s.refreshAll);
+  const togglePaused = useSkopraStore((s) => s.togglePaused);
+  const notificationStatus = useSkopraStore((s) => s.notificationStatus);
+  const muteNotifications = useSkopraStore((s) => s.muteNotifications);
+  const tauriConnected = useSkopraStore((s) => s.tauriConnected);
   const lock = useAuthStore((s) => s.lock);
   const authRequired = useAuthStore((s) => s.required);
 
   const navMeta = findNavItem(activeSection);
+  const smoothActive = isSmoothTheme(theme);
   const isMuted = Boolean(
     notificationStatus?.mutedUntil && new Date(notificationStatus.mutedUntil) > new Date()
   );
 
   return (
-    <header className="sentinel-surface relative z-10 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-5">
+    <header className="skopra-surface relative z-10 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-5">
       <div className="flex items-center gap-3 min-w-0 text-xs">
         <span className="text-base font-semibold text-[var(--text-primary)] truncate">
           {navMeta.title}
@@ -82,11 +83,46 @@ export function TopBar() {
           <span className="hidden sm:inline">Refresh</span>
         </Button>
 
+        <div
+          role="group"
+          aria-label="UI Style Mode"
+          className="hidden md:inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5 text-[11px]"
+        >
+          <button
+            type="button"
+            data-testid="theme-style-smooth"
+            onClick={() => {
+              if (!smoothActive) setTheme("skopra-dark");
+            }}
+            className={`rounded px-2 py-0.5 font-medium transition-colors ${
+              smoothActive
+                ? "bg-[var(--cta)] text-[var(--on-cta)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            Smooth
+          </button>
+          <button
+            type="button"
+            data-testid="theme-style-classic"
+            onClick={() => {
+              if (smoothActive) setTheme("blue");
+            }}
+            className={`rounded px-2 py-0.5 font-medium transition-colors ${
+              !smoothActive
+                ? "bg-[var(--cta)] text-[var(--on-cta)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            Classic
+          </button>
+        </div>
+
         <Select value={theme} onValueChange={(v) => setTheme(v as ThemeId)}>
           <SelectTrigger
             aria-label="Theme selector"
             data-testid="topbar-theme-select"
-            className="w-28 h-7 text-[11px] bg-[var(--card)]"
+            className="w-36 h-7 text-[11px] bg-[var(--card)]"
           >
             <span className="flex items-center gap-1.5 truncate">
               <Palette className="h-3 w-3 text-[var(--accent)] shrink-0" />

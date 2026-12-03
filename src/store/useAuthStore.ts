@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { isTauriRuntime, sentinelApi } from "@/lib/tauri";
+import { isTauriRuntime, skopraApi } from "@/lib/tauri";
 import type { AuthLockState, AuthStatus, CommandError } from "@/types/telemetry";
 
 interface AuthStoreState {
@@ -72,14 +72,14 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     }
 
     try {
-      const status = await sentinelApi.getAuthStatus();
+      const status = await skopraApi.getAuthStatus();
       get().applyStatus(status);
     } catch (err) {
       const parsed = extractCommandError(err);
       set({ loading: false, error: parsed.message });
     }
 
-    const unlisten = await sentinelApi.onTelemetryEvent<AuthStatus>("telemetry://auth", (s) => {
+    const unlisten = await skopraApi.onTelemetryEvent<AuthStatus>("telemetry://auth", (s) => {
       get().applyStatus(s);
     });
 
@@ -103,7 +103,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         set({ status: "unlocked", busy: false });
         return;
       }
-      const next = await sentinelApi.setInitialPassword(password);
+      const next = await skopraApi.setInitialPassword(password);
       get().applyStatus(next);
       set({ busy: false });
     } catch (err) {
@@ -124,7 +124,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         set({ status: "unlocked", busy: false });
         return;
       }
-      const next = await sentinelApi.login(password);
+      const next = await skopraApi.login(password);
       get().applyStatus(next);
       set({ busy: false, error: null });
     } catch (err) {
@@ -144,7 +144,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
       get().onLockCleanup?.();
       return;
     }
-    const next = await sentinelApi.lockApp();
+    const next = await skopraApi.lockApp();
     get().applyStatus(next);
   },
 
@@ -152,7 +152,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     set({ busy: true, error: null });
     try {
       if (isTauriRuntime()) {
-        await sentinelApi.changePassword(currentPassword, newPassword, confirmed);
+        await skopraApi.changePassword(currentPassword, newPassword, confirmed);
       }
       set({ busy: false });
     } catch (err) {
@@ -167,7 +167,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
       set({ idleLockMinutes: minutes });
       return;
     }
-    const next = await sentinelApi.setIdleLock(minutes, confirmed);
+    const next = await skopraApi.setIdleLock(minutes, confirmed);
     get().applyStatus(next);
   },
 
@@ -176,7 +176,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
       set({ required });
       return;
     }
-    const next = await sentinelApi.setAuthRequired(required, currentPassword, confirmed);
+    const next = await skopraApi.setAuthRequired(required, currentPassword, confirmed);
     get().applyStatus(next);
   },
 

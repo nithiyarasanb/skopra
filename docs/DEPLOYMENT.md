@@ -24,20 +24,20 @@ The generated `.deb` package is placed under `target/release/bundle/deb/`.
 Install via:
 
 ```bash
-sudo dpkg -i "target/release/bundle/deb/Strix_0.1.0_amd64.deb" || sudo apt-get install -f -y
+sudo dpkg -i "target/release/bundle/deb/Skopra_0.1.0_amd64.deb" || sudo apt-get install -f -y
 ```
 
 ## 3. Desktop Launcher & Autostart
 
-- Desktop launcher template: `packaging/ubuntu-sentinel.desktop`
-- Login autostart: Toggle **Start on Login** in **Settings** (`~/.config/autostart/ubuntu-sentinel.desktop`) with confirmation dialog.
-- Tray behavior: Closing the window hides Ubuntu Sentinel to the system tray; select **Quit Ubuntu Sentinel** from the tray menu to stop background monitoring.
+- Desktop launcher template: `packaging/skopra.desktop`
+- Login autostart: Toggle **Start on Login** in **Settings** (`~/.config/autostart/skopra.desktop`) with confirmation dialog.
+- Tray behavior: Closing the window hides Skopra to the system tray; select **Quit Skopra** from the tray menu to stop background monitoring.
 
 ## 4. Backup & Restore
 
 ```bash
-./packaging/backup-restore.sh backup ~/sentinel-backup-$(date +%F)
-./packaging/backup-restore.sh restore ~/sentinel-backup-2026-12-03
+./packaging/backup-restore.sh backup ~/skopra-backup-$(date +%F)
+./packaging/backup-restore.sh restore ~/skopra-backup-2026-12-03
 ```
 
 You can also create an online SQLite `VACUUM INTO` backup directly from the **Settings** tab.
@@ -45,7 +45,7 @@ You can also create an online SQLite `VACUUM INTO` backup directly from the **Se
 ## 5. Safe Upgrade & Uninstall
 
 ```bash
-./packaging/upgrade.sh /path/to/ubuntu-sentinel_0.1.0_amd64.deb
+./packaging/upgrade.sh /path/to/skopra_0.1.0_amd64.deb
 ./packaging/uninstall.sh            # Removes app while preserving config & SQLite history
 ./packaging/uninstall.sh --purge-data  # Prompts before deleting config & SQLite history
 ```

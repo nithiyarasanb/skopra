@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { readComputedChartPalette } from "@/lib/themes";
 import { formatBytes, formatBytesPerSec, formatDuration, formatTimestamp } from "@/lib/utils";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type { ServiceDetail } from "@/types/telemetry";
 
 export function ServiceDetailPage({
@@ -19,7 +19,7 @@ export function ServiceDetailPage({
   onBack: () => void;
   onRefresh: () => void;
 }) {
-  const theme = useSentinelStore((s) => s.theme);
+  const theme = useSkopraStore((s) => s.theme);
   const { snapshot, history, journalLines } = detail;
 
   const option = useMemo<EChartsOption>(() => {

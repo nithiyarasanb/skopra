@@ -8,12 +8,12 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { DataTable } from "@/components/shared/DataTable";
 import { formatDateTime } from "@/lib/utils";
 import type { DnsProbeResult } from "@/types/telemetry";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function DnsPage({ embedded = false }: { embedded?: boolean } = {}) {
-  const dns = useSentinelStore((s) => s.dns);
-  const dnsHistory = useSentinelStore((s) => s.dnsHistory);
-  const runDnsDiagnostics = useSentinelStore((s) => s.runDnsDiagnostics);
+  const dns = useSkopraStore((s) => s.dns);
+  const dnsHistory = useSkopraStore((s) => s.dnsHistory);
+  const runDnsDiagnostics = useSkopraStore((s) => s.runDnsDiagnostics);
 
   const probeColumns = useMemo<ColumnDef<DnsProbeResult, unknown>[]>(
     () => [

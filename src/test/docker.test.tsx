@@ -4,7 +4,7 @@ import { DockerPage } from "@/pages/DockerPage";
 import { ansiToSpans } from "@/lib/ansiToSpans";
 import { DEFAULT_FEATURES, useFeatureStore } from "@/store/useFeatureStore";
 import { MAX_RING_LINES, MAX_STREAM_TABS, useDockerLogStore } from "@/store/useDockerLogStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 describe("Phase 18 Docker Logs & Container Monitoring", () => {
   beforeEach(() => {
@@ -14,7 +14,7 @@ describe("Phase 18 Docker Logs & Container Monitoring", () => {
       ),
     });
     useDockerLogStore.setState({ tabs: [], activeContainerId: null, error: null });
-    useSentinelStore.setState({
+    useSkopraStore.setState({
       dockerStatus: {
         state: "ok",
         socketPath: "/var/run/docker.sock",

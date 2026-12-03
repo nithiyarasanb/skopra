@@ -3,13 +3,13 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import App from "@/App";
 import { useAuthStore } from "@/store/useAuthStore";
 import { DEFAULT_FEATURES, useFeatureStore } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import { useDockerLogStore } from "@/store/useDockerLogStore";
 
 describe("Phase 14 AuthGate & Lock Screen", () => {
   beforeEach(() => {
     useFeatureStore.setState({ features: DEFAULT_FEATURES });
-    useSentinelStore.setState({ activeSection: "overview" });
+    useSkopraStore.setState({ activeSection: "overview" });
     useAuthStore.setState({
       status: "unlocked",
       required: true,
@@ -42,7 +42,7 @@ describe("Phase 14 AuthGate & Lock Screen", () => {
     expect(submit).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText("New Password"), {
-      target: { value: "Str0ng!StrixPass99" },
+      target: { value: "Str0ng!SkopraPass99" },
     });
     expect(screen.getByText("Strong")).toBeInTheDocument();
     expect(submit).not.toBeDisabled();

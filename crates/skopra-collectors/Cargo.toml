@@ -1,0 +1,30 @@
+[package]
+name = "skopra-collectors"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+skopra-core = { path = "../skopra-core" }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+sysinfo.workspace = true
+procfs.workspace = true
+zbus.workspace = true
+reqwest.workspace = true
+sha2.workspace = true
+rtnetlink.workspace = true
+netlink-packet-route.workspace = true
+futures.workspace = true
+nix.workspace = true
+regex.workspace = true
+uuid.workspace = true
+tokio-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true

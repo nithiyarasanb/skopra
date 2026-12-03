@@ -4,7 +4,7 @@ import { EChartBox } from "./EChartBox";
 import type { MetricHistoryPoint } from "@/types/telemetry";
 import { formatBytesPerSec, formatTimestamp } from "@/lib/utils";
 import { readComputedChartPalette } from "@/lib/themes";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 export function NetworkDiskChart({
   data,
@@ -13,7 +13,7 @@ export function NetworkDiskChart({
   data: MetricHistoryPoint[];
   height?: number;
 }) {
-  const theme = useSentinelStore((s) => s.theme);
+  const theme = useSkopraStore((s) => s.theme);
 
   const option = useMemo<EChartsOption>(() => {
     const p = readComputedChartPalette();

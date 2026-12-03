@@ -3,6 +3,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AlertRecord,
   AuthStatus,
+  AuthorLicenseInfo,
+  AvFinding,
   DashboardDef,
   DnsDiagnosticReport,
   DockerContainerDetail,
@@ -15,7 +17,9 @@ import type {
   FeatureStateDto,
   FirewallEvent,
   FirewallIpSummary,
+  FirewallQueryResult,
   FirewallStatus,
+  IpLookupRecord,
   JournalEntry,
   JournalRetentionInfo,
   MetricCatalogEntry,
@@ -28,7 +32,9 @@ import type {
   NotificationTestOutcome,
   OpenVpn3AuthPrompt,
   OpenVpn3ProfileInfo,
-  SentinelConfig,
+  ScanRunRecord,
+  SecurityOverviewDto,
+  SkopraConfig,
   ServiceDetail,
   ServiceSnapshot,
   ServiceUnitCandidate,
@@ -49,7 +55,7 @@ async function safeInvoke<T>(command: string, args?: Record<string, unknown>): P
   return invoke<T>(command, args);
 }
 
-export const sentinelApi = {
+export const skopraApi = {
   // Phase 14 Auth
   getAuthStatus: () => safeInvoke<AuthStatus>("get_auth_status"),
   setInitialPassword: (password: string) =>
@@ -73,7 +79,7 @@ export const sentinelApi = {
       services: ServiceSnapshot[];
       vpnSessions: VpnSessionInfo[];
       alerts: AlertRecord[];
-      config: SentinelConfig;
+      config: SkopraConfig;
       features: FeatureStateDto[];
       storage: StorageStats;
       paused: boolean;
@@ -98,6 +104,24 @@ export const sentinelApi = {
     safeInvoke<FirewallIpSummary[]>("get_firewall_ip_summaries", { hours }),
 
   getFirewallStatus: () => safeInvoke<FirewallStatus>("get_firewall_status"),
+
+  queryFirewallLogs: (params: {
+    query: string;
+    hours?: number;
+    from?: string;
+    to?: string;
+    limit?: number;
+  }) => safeInvoke<FirewallQueryResult>("query_firewall_logs", params),
+
+  lookupIpInfo: (ip: string, forceRefresh?: boolean) =>
+    safeInvoke<IpLookupRecord>("lookup_ip_info", { ip, forceRefresh }),
+
+  exportFirewallLogs: (params: {
+    query: string;
+    hours?: number;
+    format: "json" | "csv" | "log";
+    targetPath: string;
+  }) => safeInvoke<string>("export_firewall_logs", params),
 
   runDnsDiagnostics: () => safeInvoke<DnsDiagnosticReport>("run_dns_diagnostics"),
   getDnsHistory: (hours: number) => safeInvoke<DnsDiagnosticReport[]>("get_dns_history", { hours }),
@@ -152,9 +176,9 @@ export const sentinelApi = {
     safeInvoke<number>("delete_feature_data", { featureId, confirmed }),
   dismissNewFeaturesNotice: () => safeInvoke<void>("dismiss_new_features_notice"),
 
-  getConfig: () => safeInvoke<SentinelConfig>("get_config"),
-  updateConfig: (config: SentinelConfig, confirmed: boolean) =>
-    safeInvoke<SentinelConfig>("update_config", { config, confirmed }),
+  getConfig: () => safeInvoke<SkopraConfig>("get_config"),
+  updateConfig: (config: SkopraConfig, confirmed: boolean) =>
+    safeInvoke<SkopraConfig>("update_config", { config, confirmed }),
 
   getStorageStats: () => safeInvoke<StorageStats>("get_storage_stats"),
   runRetentionCleanup: () => safeInvoke<StorageStats>("run_retention_cleanup"),
@@ -237,6 +261,17 @@ export const sentinelApi = {
   }) => safeInvoke<string>("export_docker_logs", params),
   getDockerEvents: (hours?: number) =>
     safeInvoke<DockerEventRecord[]>("get_docker_events", { hours }),
+
+  // Author, Registered License & Security Scanner (Antivirus + CVE)
+  getAuthorLicense: () => safeInvoke<AuthorLicenseInfo>("get_author_license"),
+  getSecurityOverview: () => safeInvoke<SecurityOverviewDto>("get_security_overview"),
+  runSecurityScan: (mode?: "full" | "av_only" | "cve_only") =>
+    safeInvoke<ScanRunRecord>("run_security_scan", { mode }),
+  cancelSecurityScan: () => safeInvoke<boolean>("cancel_security_scan"),
+  quarantineAvFinding: (findingId: string, confirmed: boolean) =>
+    safeInvoke<AvFinding>("quarantine_av_finding", { findingId, confirmed }),
+  applyCveFix: (packageName: string, confirmed: boolean) =>
+    safeInvoke<string>("apply_cve_fix", { packageName, confirmed }),
 
   onTelemetryEvent: async <T>(
     eventName: string,

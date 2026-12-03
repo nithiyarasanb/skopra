@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { isTauriRuntime, sentinelApi } from "@/lib/tauri";
+import { isTauriRuntime, skopraApi } from "@/lib/tauri";
 import type { FeatureId, FeatureStateDto } from "@/types/telemetry";
 
 export const DEFAULT_FEATURES: FeatureStateDto[] = [
@@ -41,12 +41,21 @@ export const DEFAULT_FEATURES: FeatureStateDto[] = [
   },
   {
     id: "serviceMonitoring",
-    label: "Service monitoring",
-    description: "Systemd unit states, cgroup v2 CPU/memory/IO metrics, and service alerts",
-    defaultEnabled: false,
-    enabled: false,
+    label: "Important server services",
+    description: "Auto-monitors critical Linux daemons (SSH, NetworkManager, UFW, Docker, DBs, ClamAV) with cgroup v2 telemetry",
+    defaultEnabled: true,
+    enabled: true,
     requires: "systemd D-Bus & cgroup v2 accounting",
     resourceNote: "Low: polls configured systemd watchlist every 5s",
+  },
+  {
+    id: "securityScanner",
+    label: "Antivirus & CVE scanner",
+    description: "Scheduled ClamAV + native heuristic malware scanning, quarantine vault, and CVE fix recommendations",
+    defaultEnabled: true,
+    enabled: true,
+    requires: "Optional ClamAV (`clamscan`/`freshclam`); native scanner + apt/OSV works out of the box",
+    resourceNote: "Runs bounded scheduled scans (default daily) and lightweight package audits",
   },
   {
     id: "dashboards",
@@ -92,7 +101,7 @@ export const useFeatureStore = create<FeatureStoreState>((set, get) => ({
 
   loadFeatures: async () => {
     if (!isTauriRuntime()) return get().features;
-    const features = await sentinelApi.getFeatures();
+    const features = await skopraApi.getFeatures();
     set({ features, lastError: null });
     return features;
   },
@@ -105,7 +114,7 @@ export const useFeatureStore = create<FeatureStoreState>((set, get) => ({
         set({ features: next, busyFeature: null });
         return;
       }
-      const next = await sentinelApi.setFeature(featureId, enabled, confirmed);
+      const next = await skopraApi.setFeature(featureId, enabled, confirmed);
       set({ features: next, busyFeature: null });
     } catch (err) {
       set({
@@ -123,7 +132,7 @@ export const useFeatureStore = create<FeatureStoreState>((set, get) => ({
         set({ busyFeature: null });
         return 0;
       }
-      const deleted = await sentinelApi.deleteFeatureData(featureId, confirmed);
+      const deleted = await skopraApi.deleteFeatureData(featureId, confirmed);
       set({ busyFeature: null });
       return deleted;
     } catch (err) {

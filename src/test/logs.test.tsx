@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { LogsPage } from "@/pages/LogsPage";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 describe("User-Based Journal Logs Filtering & Scopes", () => {
   beforeEach(() => {
-    useSentinelStore.setState({
+    useSkopraStore.setState({
       journalRetention: {
         diskUsage: "120M",
         configuredMaxUse: "500M",
@@ -22,7 +22,7 @@ describe("User-Based Journal Logs Filtering & Scopes", () => {
           priority: 4,
           severity: "warning",
           category: "Auth",
-          hostname: "strix-host",
+          hostname: "skopra-host",
           message: "System SSH auth warning",
           pid: 101,
           uid: 0,
@@ -37,7 +37,7 @@ describe("User-Based Journal Logs Filtering & Scopes", () => {
           priority: 6,
           severity: "info",
           category: "Application",
-          hostname: "strix-host",
+          hostname: "skopra-host",
           message: "User audio session active",
           pid: 2044,
           uid: 1000,
@@ -50,7 +50,7 @@ describe("User-Based Journal Logs Filtering & Scopes", () => {
 
   it("filters user vs system journal scopes and invokes query with UID/scope parameters", () => {
     const fetchMock = vi.fn().mockResolvedValue(undefined);
-    useSentinelStore.setState({ fetchJournalLogs: fetchMock });
+    useSkopraStore.setState({ fetchJournalLogs: fetchMock });
 
     render(<LogsPage />);
 

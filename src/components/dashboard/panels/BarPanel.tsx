@@ -2,11 +2,11 @@ import { useMemo } from "react";
 import type { EChartsOption } from "echarts";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { readComputedChartPalette } from "@/lib/themes";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type { PanelRendererProps } from "./TimeSeriesPanel";
 
 export function BarPanel({ panel, series }: PanelRendererProps) {
-  const theme = useSentinelStore((s) => s.theme);
+  const theme = useSkopraStore((s) => s.theme);
 
   const option = useMemo<EChartsOption>(() => {
     const p = readComputedChartPalette();

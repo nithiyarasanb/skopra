@@ -37,15 +37,15 @@ describe("Phase 15 Dashboards, Variables & Feature-Gated Panels", () => {
         thresholds: [{ value: 80, tone: "warn" }],
       },
       {
-        id: "svc-timeline",
-        title: "Service States",
+        id: "docker-timeline",
+        title: "Container States",
         panelType: "state-timeline",
         x: 4,
         y: 0,
         w: 8,
         h: 3,
         unit: "state",
-        queries: [{ metric: "service_state", labels: { service: "$service" } }],
+        queries: [{ metric: "docker_container_state", labels: { container: "api" } }],
         thresholds: [],
       },
     ];
@@ -65,12 +65,12 @@ describe("Phase 15 Dashboards, Variables & Feature-Gated Panels", () => {
         }}
         catalog={[
           {
-            name: "service_state",
+            name: "docker_container_state",
             unit: "state",
-            description: "Service active state",
-            sourceFeature: "serviceMonitoring",
-            labelKeys: ["service"],
-            knownLabels: { service: ["nginx.service"] },
+            description: "Docker container active state",
+            sourceFeature: "dockerLogs",
+            labelKeys: ["container"],
+            knownLabels: { container: ["api"] },
           },
         ]}
         editable={false}
@@ -80,8 +80,8 @@ describe("Phase 15 Dashboards, Variables & Feature-Gated Panels", () => {
     );
 
     expect(screen.getByTestId("dashboard-panel-cpu-stat")).toHaveTextContent("42.5%");
-    expect(screen.getByTestId("dashboard-panel-svc-timeline")).toHaveTextContent(
-      /Service monitoring is disabled/i
+    expect(screen.getByTestId("dashboard-panel-docker-timeline")).toHaveTextContent(
+      /Docker logs is disabled/i
     );
   });
 });

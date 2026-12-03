@@ -2,80 +2,248 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Default Theme: Skopra Smooth Dark (Dashboard.dc.html + skopra-tokens.css) */
 :root,
+:root[data-theme="skopra-dark"] {
+  color-scheme: dark;
+  --bg: #0B0F19;
+  --bg-elevated: #0E1320;
+  --card: #121826;
+  --border: #1E2740;
+  --border-subtle: #1C2438;
+  --border-strong: #263045;
+  --text-primary: #F3F4F6;
+  --text-secondary: #AEB6C5;
+  --text-muted: #8B94A7;
+  --brand: #F97316;
+  --accent: #FB923C;
+  --accent-hover: #F97316;
+  --accent-soft: rgba(249, 115, 22, 0.14);
+  --cta: #F97316;
+  --cta-hover: #FB923C;
+  --on-cta: #0B0F19;
+  --ok: #4ADE80;
+  --warn: #FBBF24;
+  --crit: #F87171;
+  --info: #60A5FA;
+  --unknown: #9CA3AF;
+  --on-accent: #0B0F19;
+  --ovpn3: #F97316;
+  --ovpn3-solid-fg: #0B0F19;
+  --ovpn3-text: #FB923C;
+  --series-1: #FB923C;
+  --series-2: #60A5FA;
+  --series-3: #2DD4BF;
+  --series-4: #A78BFA;
+  --series-5: #F472B6;
+  --series-6: #94A3B8;
+  --ui-radius-card: 16px;
+  --ui-radius-nav: 10px;
+  --ui-radius-control: 12px;
+  --ui-radius-badge: 9999px;
+  --nav-active-bg: rgba(249, 115, 22, 0.14);
+  --nav-active-fg: #FB923C;
+  --nav-active-border: transparent;
+  --chart-area-opacity: 0.35;
+  --card-shadow: none;
+  --focus-shadow: none;
+  --font-app: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+/* Official Skopra Smooth Light (Main.dc.html + skopra-tokens.css) */
+:root[data-theme="skopra-light"] {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-elevated: #F6F7F9;
+  --card: #F6F7F9;
+  --border: #E2E5EA;
+  --border-subtle: #E2E5EA;
+  --border-strong: #CBD5E1;
+  --text-primary: #111827;
+  --text-secondary: #4B5563;
+  --text-muted: #6B7280;
+  --brand: #EA580C;
+  --accent: #C2410C;
+  --accent-hover: #EA580C;
+  --accent-soft: rgba(234, 88, 12, 0.12);
+  --cta: #C2410C;
+  --cta-hover: #EA580C;
+  --on-cta: #FFFFFF;
+  --ok: #15803D;
+  --warn: #B45309;
+  --crit: #B91C1C;
+  --info: #1D4ED8;
+  --unknown: #6B7280;
+  --on-accent: #FFFFFF;
+  --ovpn3: #EA580C;
+  --ovpn3-solid-fg: #FFFFFF;
+  --ovpn3-text: #C2410C;
+  --series-1: #EA580C;
+  --series-2: #2563EB;
+  --series-3: #0F766E;
+  --series-4: #7C3AED;
+  --series-5: #BE185D;
+  --series-6: #475569;
+  --ui-radius-card: 16px;
+  --ui-radius-nav: 10px;
+  --ui-radius-control: 12px;
+  --ui-radius-badge: 9999px;
+  --nav-active-bg: rgba(234, 88, 12, 0.12);
+  --nav-active-fg: #C2410C;
+  --nav-active-border: transparent;
+  --chart-area-opacity: 0.25;
+  --card-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --focus-shadow: none;
+  --font-app: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+  --topology-bridge: #7C3AED;
+  --topology-bridge-soft: rgba(124, 58, 237, 0.1);
+  --topology-bridge-border: rgba(124, 58, 237, 0.35);
+}
+
+/* Classic Theme 1 ("Old One"): Regular Blue */
 :root[data-theme="blue"] {
   color-scheme: dark;
   --bg: #0b1220;
   --bg-elevated: #0f1829;
   --card: #121c30;
   --border: #223250;
+  --border-subtle: #223250;
+  --border-strong: #334a73;
   --text-primary: #e6edf7;
   --text-secondary: #9fb0c9;
   --text-muted: #62748f;
+  --brand: #ff8a1f;
   --accent: #3b82f6;
   --accent-hover: #60a5fa;
   --accent-soft: rgba(59, 130, 246, 0.14);
+  --cta: #ff8a1f;
+  --cta-hover: #ffa047;
+  --on-cta: #0d0a07;
   --ok: #22c55e;
   --warn: #f59e0b;
   --crit: #ef4444;
   --info: #06b6d4;
+  --unknown: #62748f;
   --on-accent: #f8fafc;
+  --ovpn3: #ff8a1f;
+  --ovpn3-solid-fg: #0d0a07;
   --ovpn3-text: #ffba75;
+  --series-1: var(--accent);
+  --series-2: var(--ok);
+  --series-3: var(--warn);
+  --series-4: var(--crit);
+  --series-5: var(--info);
+  --series-6: #60a5fa;
+  --ui-radius-card: 0.5rem;
+  --ui-radius-nav: 0.375rem;
+  --ui-radius-control: 0.375rem;
+  --ui-radius-badge: 0.25rem;
+  --nav-active-bg: #121c30;
+  --nav-active-fg: #e6edf7;
+  --nav-active-border: #223250;
+  --chart-area-opacity: 0.16;
   --card-shadow: none;
   --focus-shadow: none;
   --font-app: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
+  --font-display: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
 }
 
+/* Classic Theme 2 ("Old One"): Orange Code */
 :root[data-theme="orange"] {
   color-scheme: dark;
   --bg: #0d0a07;
   --bg-elevated: #15100b;
   --card: #1c150e;
   --border: #3a2a18;
+  --border-subtle: #3a2a18;
+  --border-strong: #5c4226;
   --text-primary: #fff4e6;
   --text-secondary: #d9b999;
   --text-muted: #8c7358;
+  --brand: #ff8a1f;
   --accent: #ff8a1f;
   --accent-hover: #ffa047;
   --accent-soft: rgba(255, 138, 31, 0.14);
+  --cta: var(--accent);
+  --cta-hover: var(--accent-hover);
+  --on-cta: var(--on-accent);
   --ok: #4ade80;
   --warn: #facc15;
   --crit: #f87171;
   --info: #38bdf8;
+  --unknown: #8c7358;
   --on-accent: #120b05;
+  --ovpn3: #ff8a1f;
+  --ovpn3-solid-fg: #120b05;
   --ovpn3-text: #ff8a1f;
-  --cta: var(--accent);
-  --cta-hover: var(--accent-hover);
-  --on-cta: var(--on-accent);
+  --series-1: #ff8a1f;
+  --series-2: #4ade80;
+  --series-3: #facc15;
+  --series-4: #f87171;
+  --series-5: #38bdf8;
+  --series-6: #d9b999;
+  --ui-radius-card: 0.5rem;
+  --ui-radius-nav: 0.375rem;
+  --ui-radius-control: 0.375rem;
+  --ui-radius-badge: 0.25rem;
+  --nav-active-bg: #1c150e;
+  --nav-active-fg: #fff4e6;
+  --nav-active-border: #3a2a18;
+  --chart-area-opacity: 0.16;
   --card-shadow: none;
   --focus-shadow: none;
   --font-app: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
+  --font-display: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
 }
 
+/* Classic Theme 3 ("Old One"): Matrix */
 :root[data-theme="matrix"] {
   color-scheme: dark;
   --bg: #000800;
   --bg-elevated: #031003;
   --card: #061a08;
   --border: #0f3d14;
+  --border-subtle: #0f3d14;
+  --border-strong: #1c6b24;
   --text-primary: #c8ffd0;
   --text-secondary: #7fcf8a;
   --text-muted: #3f8f4a;
+  --brand: #00ff41;
   --accent: #00ff41;
   --accent-hover: #39ff6a;
   --accent-soft: rgba(0, 255, 65, 0.12);
+  --cta: var(--accent);
+  --cta-hover: var(--accent-hover);
+  --on-cta: var(--on-accent);
   --ok: #00ff41;
   --warn: #ffd400;
   --crit: #ff3b3b;
   --info: #00e5ff;
+  --unknown: #3f8f4a;
   --on-accent: #001400;
+  --ovpn3: #ff8a1f;
+  --ovpn3-solid-fg: #0d0a07;
   --ovpn3-text: #ffb366;
-  --cta: var(--accent);
-  --cta-hover: var(--accent-hover);
-  --on-cta: var(--on-accent);
+  --series-1: #00ff41;
+  --series-2: #00e5ff;
+  --series-3: #ffd400;
+  --series-4: #ff3b3b;
+  --series-5: #7fcf8a;
+  --series-6: #39ff6a;
+  --ui-radius-card: 0.5rem;
+  --ui-radius-nav: 0.375rem;
+  --ui-radius-control: 0.375rem;
+  --ui-radius-badge: 0.25rem;
+  --nav-active-bg: #061a08;
+  --nav-active-fg: #c8ffd0;
+  --nav-active-border: #0f3d14;
+  --chart-area-opacity: 0.16;
   --card-shadow: 0 0 12px rgba(0, 255, 65, 0.25);
   --focus-shadow: 0 0 12px rgba(0, 255, 65, 0.25);
   --font-app: "JetBrains Mono", "Ubuntu Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "JetBrains Mono", "Ubuntu Mono", ui-monospace, SFMono-Regular, monospace;
   --topology-bridge: #00e5ff;
   --topology-bridge-soft: rgba(0, 229, 255, 0.12);
   --topology-bridge-border: rgba(0, 229, 255, 0.45);
@@ -87,47 +255,45 @@
   --bg-elevated: #06080d;
   --card: #0b0f17;
   --border: #1e293b;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
   --text-primary: #f1f5f9;
   --text-secondary: #a1b0c4;
   --text-muted: #64748b;
+  --brand: #38bdf8;
   --accent: #38bdf8;
   --accent-hover: #7dd3fc;
   --accent-soft: rgba(56, 189, 248, 0.14);
+  --cta: #F97316;
+  --cta-hover: #FB923C;
+  --on-cta: #0B0F19;
   --ok: #22c55e;
   --warn: #f59e0b;
   --crit: #ef4444;
   --info: #06b6d4;
+  --unknown: #64748b;
   --on-accent: #04131c;
+  --ovpn3: #F97316;
+  --ovpn3-solid-fg: #0B0F19;
   --ovpn3-text: #ffba75;
+  --series-1: #38bdf8;
+  --series-2: #22c55e;
+  --series-3: #f59e0b;
+  --series-4: #ef4444;
+  --series-5: #06b6d4;
+  --series-6: #94a3b8;
+  --ui-radius-card: 12px;
+  --ui-radius-nav: 8px;
+  --ui-radius-control: 8px;
+  --ui-radius-badge: 9999px;
+  --nav-active-bg: #0b0f17;
+  --nav-active-fg: #f1f5f9;
+  --nav-active-border: #1e293b;
+  --chart-area-opacity: 0.22;
   --card-shadow: none;
   --focus-shadow: none;
   --font-app: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
-}
-
-:root[data-theme="daylight"] {
-  color-scheme: light;
-  --bg: #f1f5f9;
-  --bg-elevated: #ffffff;
-  --card: #ffffff;
-  --border: #cbd5e1;
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #475569;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-soft: rgba(37, 99, 235, 0.12);
-  --ok: #15803d;
-  --warn: #b45309;
-  --crit: #dc2626;
-  --info: #0369a1;
-  --on-accent: #ffffff;
-  --ovpn3-text: #9a3412;
-  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --focus-shadow: none;
-  --font-app: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
-  --topology-bridge: #7e22ce;
-  --topology-bridge-soft: rgba(126, 34, 206, 0.1);
-  --topology-bridge-border: rgba(126, 34, 206, 0.4);
+  --font-display: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
 }
 
 :root[data-theme="high-contrast"] {
@@ -136,60 +302,73 @@
   --bg-elevated: #0a0a0a;
   --card: #121212;
   --border: #d4d4d8;
+  --border-subtle: #d4d4d8;
+  --border-strong: #ffffff;
   --text-primary: #ffffff;
   --text-secondary: #e4e4e7;
   --text-muted: #a1a1aa;
+  --brand: #ffb347;
   --accent: #00e5ff;
   --accent-hover: #7df9ff;
   --accent-soft: rgba(0, 229, 255, 0.2);
+  --cta: #ff8a1f;
+  --cta-hover: #ffa047;
+  --on-cta: #000000;
   --ok: #00ff66;
   --warn: #ffea00;
   --crit: #ff4d4d;
   --info: #38bdf8;
+  --unknown: #a1a1aa;
   --on-accent: #000000;
+  --ovpn3: #ff8a1f;
+  --ovpn3-solid-fg: #000000;
   --ovpn3-text: #ffb347;
+  --series-1: #00e5ff;
+  --series-2: #00ff66;
+  --series-3: #ffea00;
+  --series-4: #ff4d4d;
+  --series-5: #38bdf8;
+  --series-6: #ffffff;
+  --ui-radius-card: 8px;
+  --ui-radius-nav: 6px;
+  --ui-radius-control: 6px;
+  --ui-radius-badge: 4px;
+  --nav-active-bg: #121212;
+  --nav-active-fg: #ffffff;
+  --nav-active-border: #d4d4d8;
+  --chart-area-opacity: 0.16;
   --card-shadow: none;
   --focus-shadow: none;
   --font-app: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
+  --font-display: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
 }
 
-/* Derived tokens shared across all themes */
+/* Derived tokens shared across all themes (Skopra 12% status tint rule) */
 :root {
   --radius: 0.5rem;
-  --card-hover: color-mix(in srgb, var(--card) 86%, var(--accent) 14%);
-  --border-strong: color-mix(in srgb, var(--border) 62%, var(--text-secondary) 38%);
-  --focus-ring: color-mix(in srgb, var(--accent) 65%, transparent);
-  --ok-soft: color-mix(in srgb, var(--ok) 15%, transparent);
-  --ok-border: color-mix(in srgb, var(--ok) 45%, transparent);
-  --warn-soft: color-mix(in srgb, var(--warn) 15%, transparent);
-  --warn-border: color-mix(in srgb, var(--warn) 45%, transparent);
-  --crit-soft: color-mix(in srgb, var(--crit) 16%, transparent);
-  --crit-border: color-mix(in srgb, var(--crit) 48%, transparent);
-  --info-soft: color-mix(in srgb, var(--info) 15%, transparent);
-  --info-border: color-mix(in srgb, var(--info) 45%, transparent);
+  --card-hover: color-mix(in srgb, var(--card) 86%, var(--brand, var(--accent)) 14%);
+  --focus-ring: color-mix(in srgb, var(--brand, var(--accent)) 65%, transparent);
+  --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+  --ok-border: color-mix(in srgb, var(--ok) 42%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warn) 12%, transparent);
+  --warn-border: color-mix(in srgb, var(--warn) 42%, transparent);
+  --crit-soft: color-mix(in srgb, var(--crit) 12%, transparent);
+  --crit-border: color-mix(in srgb, var(--crit) 44%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 12%, transparent);
+  --info-border: color-mix(in srgb, var(--info) 42%, transparent);
+  --unknown-soft: color-mix(in srgb, var(--unknown, var(--text-muted)) 12%, transparent);
   --panel-bg: var(--card);
   --panel-border: var(--border);
-  --series-1: var(--accent);
-  --series-2: var(--ok);
-  --series-3: var(--warn);
-  --series-4: var(--crit);
-  --series-5: var(--info);
-  --series-6: color-mix(in srgb, var(--accent) 60%, var(--info) 40%);
   --threshold-ok: var(--ok);
   --threshold-warn: var(--warn);
   --threshold-crit: var(--crit);
-  --topology-uplink: var(--accent);
+  --topology-uplink: var(--info);
   --topology-vpn: var(--ok);
-  --topology-bridge: #a855f7;
-  --topology-bridge-soft: rgba(168, 85, 247, 0.14);
-  --topology-bridge-border: rgba(168, 85, 247, 0.45);
-  --ovpn3: #ff8a1f;
-  --ovpn3-solid-fg: #0d0a07;
-  --ovpn3-soft: rgba(255, 138, 31, 0.14);
-  --ovpn3-border: rgba(255, 138, 31, 0.45);
-  --cta: #ff8a1f;
-  --cta-hover: #ffa047;
-  --on-cta: #0d0a07;
+  --topology-bridge: #A78BFA;
+  --topology-bridge-soft: rgba(167, 139, 250, 0.12);
+  --topology-bridge-border: rgba(167, 139, 250, 0.4);
+  --ovpn3-soft: color-mix(in srgb, var(--ovpn3) 14%, transparent);
+  --ovpn3-border: color-mix(in srgb, var(--ovpn3) 45%, transparent);
 }
 
 @layer base {
@@ -210,6 +389,10 @@
       box-shadow 200ms ease;
   }
 
+  h1, .font-display {
+    font-family: var(--font-display, var(--font-app));
+  }
+
   :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 1px;
@@ -226,8 +409,8 @@
   }
 }
 
-.sentinel-surface,
-.sentinel-card {
+.skopra-surface,
+.skopra-card {
   transition:
     background-color 200ms ease,
     color 200ms ease,
@@ -235,14 +418,14 @@
     box-shadow 200ms ease;
 }
 
-.sentinel-card {
+.skopra-card {
   box-shadow: var(--card-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {
   body,
-  .sentinel-surface,
-  .sentinel-card,
+  .skopra-surface,
+  .skopra-card,
   *,
   *::before,
   *::after {
@@ -270,13 +453,13 @@
   background: var(--border-strong);
 }
 
-@keyframes strix-flow-dash {
+@keyframes skopra-flow-dash {
   to {
     stroke-dashoffset: -24;
   }
 }
 
-.strix-flow-line-active {
+.skopra-flow-line-active {
   stroke-dasharray: 6 6;
-  animation: strix-flow-dash 1.2s linear infinite;
+  animation: skopra-flow-dash 1.2s linear infinite;
 }

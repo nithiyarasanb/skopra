@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, Bell, Cpu, Globe, HardDrive, Layers, MemoryStick, Network, Shield } from "lucide-react";
+import { ArrowUpRight, Bell, Cpu, Globe, HardDrive, Layers, MemoryStick, Network, Shield, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/shared/MetricCard";
@@ -8,7 +8,7 @@ import { CpuMemoryChart } from "@/components/charts/CpuMemoryChart";
 import { NetworkDiskChart } from "@/components/charts/NetworkDiskChart";
 import { formatBytes, formatBytesPerSec, formatTimestamp } from "@/lib/utils";
 import { useFeature } from "@/store/useFeatureStore";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 import type { AlertRecord } from "@/types/telemetry";
 
 function formatShortBytesPair(used: number, total: number): string {
@@ -16,25 +16,27 @@ function formatShortBytesPair(used: number, total: number): string {
 }
 
 export function OverviewPage() {
-  const system = useSentinelStore((s) => s.system);
-  const history = useSentinelStore((s) => s.history);
-  const network = useSentinelStore((s) => s.network);
-  const dns = useSentinelStore((s) => s.dns);
-  const firewallStatus = useSentinelStore((s) => s.firewallStatus);
-  const services = useSentinelStore((s) => s.services);
-  const alerts = useSentinelStore((s) => s.alerts);
-  const config = useSentinelStore((s) => s.config);
-  const setActiveSection = useSentinelStore((s) => s.setActiveSection);
-  const setNetworkingTab = useSentinelStore((s) => s.setNetworkingTab);
-  const navigateTarget = useSentinelStore((s) => s.navigateTarget);
-  const acknowledgeAlert = useSentinelStore((s) => s.acknowledgeAlert);
-  const dismissNewFeaturesNotice = useSentinelStore((s) => s.dismissNewFeaturesNotice);
+  const system = useSkopraStore((s) => s.system);
+  const history = useSkopraStore((s) => s.history);
+  const network = useSkopraStore((s) => s.network);
+  const dns = useSkopraStore((s) => s.dns);
+  const firewallStatus = useSkopraStore((s) => s.firewallStatus);
+  const services = useSkopraStore((s) => s.services);
+  const securityOverview = useSkopraStore((s) => s.securityOverview);
+  const alerts = useSkopraStore((s) => s.alerts);
+  const config = useSkopraStore((s) => s.config);
+  const setActiveSection = useSkopraStore((s) => s.setActiveSection);
+  const setNetworkingTab = useSkopraStore((s) => s.setNetworkingTab);
+  const navigateTarget = useSkopraStore((s) => s.navigateTarget);
+  const acknowledgeAlert = useSkopraStore((s) => s.acknowledgeAlert);
+  const dismissNewFeaturesNotice = useSkopraStore((s) => s.dismissNewFeaturesNotice);
 
   const [chartMode, setChartMode] = useState<"compute" | "io">("compute");
 
   const firewallOn = useFeature("firewallMonitor");
   const dnsOn = useFeature("dnsDiagnostics");
   const servicesOn = useFeature("serviceMonitoring");
+  const securityOn = useFeature("securityScanner");
 
   const m = system?.metrics;
   const rootDisk =
@@ -116,7 +118,7 @@ export function OverviewPage() {
           className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-xs"
         >
           <div className="min-w-0">
-            <span className="font-semibold text-[var(--text-primary)]">Modular Strix features: </span>
+            <span className="font-semibold text-[var(--text-primary)]">Modular Skopra features: </span>
             <span className="text-[var(--text-secondary)]">
               Docker Logs, VPN Manager, Service Monitoring, and Dashboards can be toggled anytime in Settings.
             </span>
@@ -136,7 +138,7 @@ export function OverviewPage() {
         </div>
       )}
 
-      {/* Band 1: Exact 5-KPI Top Row matching Strix PDF Page 3 */}
+      {/* Band 1: Exact 5-KPI Top Row matching Skopra PDF Page 3 */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <MetricCard
           title="CPU"
@@ -316,7 +318,7 @@ export function OverviewPage() {
         </Card>
       </div>
 
-      {/* Band 3: Full-Width Service State Timeline matching Strix PDF Page 3 */}
+      {/* Band 3: Full-Width Service State Timeline matching Skopra PDF Page 3 */}
       <Card data-testid="overview-service-state-card">
         <CardHeader className="flex-wrap gap-2">
           <CardTitle className="flex items-center gap-2">
@@ -428,6 +430,22 @@ export function OverviewPage() {
                 <span>Service Map</span>
                 <ArrowUpRight className="h-3 w-3" />
               </button>
+              {securityOn && (
+                <button
+                  type="button"
+                  onClick={() => setActiveSection("security")}
+                  className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
+                >
+                  <ShieldCheck className="h-3 w-3 text-[var(--ok)]" />
+                  <span>
+                    Security:{" "}
+                    {securityOverview
+                      ? `${securityOverview.avFindings.filter((f) => !f.quarantined).length} threats · ${securityOverview.cveFixableCount} fixable CVEs`
+                      : "Active"}
+                  </span>
+                  <ArrowUpRight className="h-3 w-3" />
+                </button>
+              )}
             </div>
             <button
               type="button"

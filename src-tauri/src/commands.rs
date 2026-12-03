@@ -6,36 +6,43 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use zeroize::Zeroizing;
 
-use sentinel_alerts::NotificationRequest;
-use sentinel_collectors::journal::JournalCollector;
-use sentinel_collectors::metric_catalog::build_metric_catalog;
-use sentinel_collectors::networking::dns::DnsDiagnostics;
-use sentinel_collectors::networking::firewall::FirewallCollector;
-use sentinel_collectors::networking::vpn::{
+use skopra_alerts::NotificationRequest;
+use skopra_collectors::journal::JournalCollector;
+use skopra_collectors::metric_catalog::build_metric_catalog;
+use skopra_collectors::networking::dns::DnsDiagnostics;
+use skopra_collectors::networking::firewall::FirewallCollector;
+use skopra_collectors::networking::ip_lookup::perform_ip_lookup;
+use skopra_collectors::networking::vpn::{
     import_openvpn3_profile, list_openvpn3_profiles, open_https_url_in_browser,
     remove_openvpn3_profile,
 };
-use sentinel_collectors::services::docker::DockerClient;
-use sentinel_collectors::services::systemd::discover_systemd_services;
-use sentinel_core::config::set_private_file_perms;
-use sentinel_core::validation::{
-    validate_export_path, validate_https_url, validate_search_query, validate_systemd_unit,
+use skopra_collectors::security::av::{probe_clamav_status, quarantine_threat_file};
+use skopra_collectors::services::docker::DockerClient;
+use skopra_collectors::services::systemd::discover_systemd_services;
+use skopra_core::config::set_private_file_perms;
+use skopra_core::validation::{
+    validate_export_path, validate_firewall_logql, validate_https_url, validate_search_query,
+    validate_systemd_unit,
 };
-use sentinel_core::{
-    mask_secrets, AlertRecord, AlertSeverity, AuthStatus, CommandError, DashboardDef,
-    DnsDiagnosticReport, DockerContainerDetail, DockerContainerInfo, DockerEventRecord,
-    DockerExportFormat, DockerLogLine, DockerStatusDto, FeatureId, FeatureStateDto, FirewallEvent,
-    FirewallIpSummary, FirewallStatus, JournalEntry, JournalRetentionInfo, MetricCatalogEntry,
-    MetricHistoryPoint, MetricQueryRequest, MetricSeriesResult, NetworkEvent, NetworkSnapshot,
+use skopra_core::{
+    mask_secrets, AlertRecord, AlertSeverity, AuthStatus, AuthorLicenseInfo, AvFinding,
+    CommandError, DashboardDef, DnsDiagnosticReport, DockerContainerDetail, DockerContainerInfo,
+    DockerEventRecord, DockerExportFormat, DockerLogLine, DockerStatusDto, FeatureId,
+    FeatureStateDto, FirewallEvent, FirewallIpSummary, FirewallQueryResult, FirewallStatus,
+    IpLookupRecord, JournalEntry, JournalRetentionInfo, MetricCatalogEntry, MetricHistoryPoint,
+    MetricQueryRequest, MetricSeriesResult, NetworkEvent, NetworkSnapshot,
     NotificationCapabilitiesStatus, NotificationCategory, NotificationTestOutcome,
-    OpenVpn3AuthPrompt, OpenVpn3ProfileInfo, SentinelConfig, SentinelError, ServiceDetail,
-    ServiceSnapshot, ServiceUnitCandidate, StorageStats, SystemSnapshotBundle, VpnEventRecord,
-    VpnSessionInfo,
+    OpenVpn3AuthPrompt, OpenVpn3ProfileInfo, ScanRunRecord, SecurityOverviewDto, ServiceDetail,
+    ServiceSnapshot, ServiceUnitCandidate, SkopraConfig, SkopraError, StorageStats,
+    SystemSnapshotBundle, VpnEventRecord, VpnSessionInfo,
 };
-use sentinel_storage::{DashboardStore, HistoricalMetricsEngine, RetentionManager};
+use skopra_storage::{
+    query_firewall_explorer, DashboardStore, HistoricalMetricsEngine, RetentionManager,
+};
 
 use crate::autostart::set_autostart_enabled;
 use crate::state::AppState;
+use crate::supervisor::{compute_next_scan_at, execute_security_scan_job};
 use crate::tray::rebuild_tray_menu;
 
 /// Declarative authoritative registry of all Tauri IPC commands and their Auth/Feature policy.
@@ -84,10 +91,13 @@ pub const COMMAND_GUARDS: &[CommandGuardSpec] = &[
     CommandGuardSpec { name: "send_test_notification", requires_session: true, feature: None },
     CommandGuardSpec { name: "snooze_notifications", requires_session: true, feature: None },
     CommandGuardSpec { name: "mute_notifications", requires_session: true, feature: None },
-    // Firewall
+    // Firewall & IP Lookup Explorer
     CommandGuardSpec { name: "get_firewall_events", requires_session: true, feature: Some(FeatureId::FirewallMonitor) },
     CommandGuardSpec { name: "get_firewall_ip_summaries", requires_session: true, feature: Some(FeatureId::FirewallMonitor) },
     CommandGuardSpec { name: "get_firewall_status", requires_session: true, feature: Some(FeatureId::FirewallMonitor) },
+    CommandGuardSpec { name: "query_firewall_logs", requires_session: true, feature: Some(FeatureId::FirewallMonitor) },
+    CommandGuardSpec { name: "export_firewall_logs", requires_session: true, feature: Some(FeatureId::FirewallMonitor) },
+    CommandGuardSpec { name: "lookup_ip_info", requires_session: true, feature: None },
     // DNS
     CommandGuardSpec { name: "run_dns_diagnostics", requires_session: true, feature: Some(FeatureId::DnsDiagnostics) },
     CommandGuardSpec { name: "get_dns_history", requires_session: true, feature: Some(FeatureId::DnsDiagnostics) },
@@ -133,6 +143,13 @@ pub const COMMAND_GUARDS: &[CommandGuardSpec] = &[
     CommandGuardSpec { name: "set_docker_log_paused", requires_session: true, feature: Some(FeatureId::DockerLogs) },
     CommandGuardSpec { name: "export_docker_logs", requires_session: true, feature: Some(FeatureId::DockerLogs) },
     CommandGuardSpec { name: "get_docker_events", requires_session: true, feature: Some(FeatureId::DockerLogs) },
+    // Author, License & Antivirus / CVE Security Scanner
+    CommandGuardSpec { name: "get_author_license", requires_session: true, feature: None },
+    CommandGuardSpec { name: "get_security_overview", requires_session: true, feature: Some(FeatureId::SecurityScanner) },
+    CommandGuardSpec { name: "run_security_scan", requires_session: true, feature: Some(FeatureId::SecurityScanner) },
+    CommandGuardSpec { name: "cancel_security_scan", requires_session: true, feature: Some(FeatureId::SecurityScanner) },
+    CommandGuardSpec { name: "quarantine_av_finding", requires_session: true, feature: Some(FeatureId::SecurityScanner) },
+    CommandGuardSpec { name: "apply_cve_fix", requires_session: true, feature: Some(FeatureId::SecurityScanner) },
 ];
 
 #[derive(Debug, Serialize)]
@@ -145,7 +162,7 @@ pub struct InitialStateDto {
     pub services: Vec<ServiceSnapshot>,
     pub vpn_sessions: Vec<VpnSessionInfo>,
     pub alerts: Vec<AlertRecord>,
-    pub config: SentinelConfig,
+    pub config: SkopraConfig,
     pub features: Vec<FeatureStateDto>,
     pub storage: StorageStats,
     pub paused: bool,
@@ -153,7 +170,7 @@ pub struct InitialStateDto {
 
 fn require_confirmed(confirmed: bool, message: &str) -> Result<(), CommandError> {
     if !confirmed {
-        return Err(SentinelError::ConfirmationRequired(message.to_string()).into());
+        return Err(SkopraError::ConfirmationRequired(message.to_string()).into());
     }
     Ok(())
 }
@@ -218,7 +235,7 @@ pub async fn change_password(
     confirmed: bool,
 ) -> Result<(), CommandError> {
     state.guard(None)?;
-    require_confirmed(confirmed, "Confirm changing the local Strix unlock password.")?;
+    require_confirmed(confirmed, "Confirm changing the local Skopra unlock password.")?;
     state
         .auth_manager
         .change_password(Zeroizing::new(current_password), Zeroizing::new(new_password))?;
@@ -258,7 +275,7 @@ pub async fn set_auth_required(
     require_confirmed(confirmed, "Confirm changing local login requirement policy.")?;
     if !required {
         let pw = current_password.ok_or_else(|| {
-            SentinelError::Validation("Current password is required to disable local login.".into())
+            SkopraError::Validation("Current password is required to disable local login.".into())
         })?;
         state
             .auth_manager
@@ -398,7 +415,7 @@ pub async fn resolve_alert(
 }
 
 #[tauri::command]
-pub async fn get_config(state: State<'_, AppState>) -> Result<SentinelConfig, CommandError> {
+pub async fn get_config(state: State<'_, AppState>) -> Result<SkopraConfig, CommandError> {
     state.guard(None)?;
     Ok(state.config.read().await.clone())
 }
@@ -406,9 +423,9 @@ pub async fn get_config(state: State<'_, AppState>) -> Result<SentinelConfig, Co
 #[tauri::command]
 pub async fn update_config(
     state: State<'_, AppState>,
-    config: SentinelConfig,
+    config: SkopraConfig,
     confirmed: bool,
-) -> Result<SentinelConfig, CommandError> {
+) -> Result<SkopraConfig, CommandError> {
     state.guard(None)?;
     require_confirmed(
         confirmed,
@@ -572,7 +589,7 @@ pub async fn send_test_notification(
     state.guard(None)?;
     let cat = match category {
         Some(ref c) => NotificationCategory::from_str_id(c).ok_or_else(|| {
-            SentinelError::Validation(format!("unknown notification category: {c}"))
+            SkopraError::Validation(format!("unknown notification category: {c}"))
         })?,
         None => NotificationCategory::Alerts,
     };
@@ -584,7 +601,7 @@ pub async fn send_test_notification(
             NotificationRequest {
                 category: cat,
                 severity: AlertSeverity::Warning,
-                title: "Strix Notification Test".into(),
+                title: "Skopra Notification Test".into(),
                 body: format!("Desktop notification channel verified for '{}'.", cat.as_str()),
                 target: Some("/settings".into()),
                 fingerprint: format!("test:{}", cat.as_str()),
@@ -694,6 +711,147 @@ pub async fn get_firewall_status(state: State<'_, AppState>) -> Result<FirewallS
     ))
 }
 
+#[tauri::command]
+pub async fn query_firewall_logs(
+    state: State<'_, AppState>,
+    query: String,
+    hours: Option<u32>,
+    from: Option<String>,
+    to: Option<String>,
+    limit: Option<u32>,
+) -> Result<FirewallQueryResult, CommandError> {
+    state.guard(Some(FeatureId::FirewallMonitor))?;
+    let _ = validate_firewall_logql(&query)?;
+    let end_dt = to
+        .as_deref()
+        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+        .map(|dt| dt.with_timezone(&Utc))
+        .unwrap_or_else(Utc::now);
+    let start_dt = from
+        .as_deref()
+        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+        .map(|dt| dt.with_timezone(&Utc))
+        .unwrap_or_else(|| end_dt - Duration::hours(i64::from(hours.unwrap_or(24).clamp(1, 720))));
+
+    Ok(query_firewall_explorer(
+        &state.storage,
+        &query,
+        start_dt,
+        end_dt,
+        limit.unwrap_or(300),
+    )
+    .await?)
+}
+
+#[tauri::command]
+pub async fn lookup_ip_info(
+    state: State<'_, AppState>,
+    ip: String,
+    force_refresh: Option<bool>,
+) -> Result<IpLookupRecord, CommandError> {
+    state.guard(None)?;
+    let cfg = state.config.read().await.clone();
+    if !force_refresh.unwrap_or(false) {
+        if let Some(cached) = state.storage.get_cached_ip_lookup(&ip).await? {
+            return Ok(cached);
+        }
+    }
+    let rec = perform_ip_lookup(
+        &ip,
+        &cfg.network.ip_lookup_mode,
+        cfg.network.ip_lookup_cache_hours,
+    )
+    .await?;
+    let _ = state.storage.upsert_ip_lookup(&rec).await;
+    let _ = state
+        .storage
+        .update_firewall_event_enrichment_for_ip(&rec)
+        .await;
+    Ok(rec)
+}
+
+#[tauri::command]
+pub async fn export_firewall_logs(
+    state: State<'_, AppState>,
+    query: String,
+    hours: Option<u32>,
+    format: String,
+    target_path: String,
+) -> Result<String, CommandError> {
+    state.guard(Some(FeatureId::FirewallMonitor))?;
+    let _ = validate_firewall_logql(&query)?;
+    let validated_path = validate_export_path(&PathBuf::from(target_path))?;
+    let end_dt = Utc::now();
+    let start_dt = end_dt - Duration::hours(i64::from(hours.unwrap_or(24).clamp(1, 720)));
+    let result = query_firewall_explorer(&state.storage, &query, start_dt, end_dt, 2000).await?;
+    if let Some(err) = result.query_error {
+        return Err(SkopraError::Validation(err).into());
+    }
+
+    let fmt = format.trim().to_ascii_lowercase();
+    let payload = match fmt.as_str() {
+        "json" => serde_json::to_string_pretty(&result.events)
+            .map_err(|e| SkopraError::Storage(e.to_string()))?,
+        "log" | "raw" | "txt" => result
+            .events
+            .iter()
+            .map(|e| {
+                if !e.raw_line.is_empty() {
+                    e.raw_line.clone()
+                } else {
+                    format!("{} [{}] {}", e.timestamp.to_rfc3339(), e.action.as_str(), e.raw_summary)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+        "csv" => {
+            let safe_csv = |s: &str| -> String {
+                let prefixed = if s.starts_with('=') || s.starts_with('+') || s.starts_with('-') || s.starts_with('@') {
+                    format!("'{s}")
+                } else {
+                    s.to_string()
+                };
+                format!("\"{}\"", prefixed.replace('"', "\"\""))
+            };
+            let mut out = String::from(
+                "timestamp,action,source_ip,source_port,dest_ip,dest_port,protocol,interface_in,country,asn,org,tcp_flags,repeat_count,summary\n",
+            );
+            for ev in &result.events {
+                out.push_str(&format!(
+                    "{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
+                    ev.timestamp.to_rfc3339(),
+                    ev.action.as_str(),
+                    safe_csv(&ev.source_ip),
+                    ev.source_port.map(|p| p.to_string()).unwrap_or_default(),
+                    safe_csv(&ev.dest_ip),
+                    ev.dest_port.map(|p| p.to_string()).unwrap_or_default(),
+                    safe_csv(&ev.protocol),
+                    safe_csv(ev.interface_in.as_deref().unwrap_or("")),
+                    safe_csv(ev.src_country_code.as_deref().unwrap_or("")),
+                    safe_csv(ev.src_asn.as_deref().unwrap_or("")),
+                    safe_csv(ev.src_org.as_deref().unwrap_or("")),
+                    safe_csv(ev.tcp_flags.as_deref().unwrap_or("")),
+                    ev.repeat_count,
+                    safe_csv(&ev.raw_summary),
+                ));
+            }
+            out
+        }
+        other => {
+            return Err(
+                SkopraError::Validation(format!("Unsupported export format `{other}`")).into(),
+            );
+        }
+    };
+
+    if let Some(parent) = validated_path.parent() {
+        std::fs::create_dir_all(parent).map_err(SkopraError::from)?;
+    }
+    std::fs::write(&validated_path, payload).map_err(SkopraError::from)?;
+    set_private_file_perms(&validated_path);
+    Ok(validated_path.display().to_string())
+}
+
 // ---------- DNS ----------
 
 #[tauri::command]
@@ -746,7 +904,7 @@ pub async fn get_network_snapshot(
         .read()
         .await
         .clone()
-        .ok_or_else(|| SentinelError::NotFound("network snapshot not collected yet".into()).into())
+        .ok_or_else(|| SkopraError::NotFound("network snapshot not collected yet".into()).into())
 }
 
 #[tauri::command]
@@ -947,7 +1105,7 @@ pub async fn connect_openvpn3_profile_cmd(
     })
 }
 
-fn state_notifier_clone(app: &AppHandle) -> std::sync::Arc<sentinel_alerts::Notifier> {
+fn state_notifier_clone(app: &AppHandle) -> std::sync::Arc<skopra_alerts::Notifier> {
     app.state::<AppState>().notifier.clone()
 }
 
@@ -1268,7 +1426,7 @@ pub async fn get_dashboard(
 ) -> Result<DashboardDef, CommandError> {
     state.guard(Some(FeatureId::Dashboards))?;
     if id == "docker" && !state.feature_manager.is_enabled(FeatureId::DockerLogs) {
-        return Err(SentinelError::FeatureDisabled {
+        return Err(SkopraError::FeatureDisabled {
             feature: FeatureId::DockerLogs.as_str().to_string(),
         }
         .into());
@@ -1417,7 +1575,7 @@ pub async fn export_docker_logs(
 
     let payload = match format {
         DockerExportFormat::Json => serde_json::to_string_pretty(&sanitized)
-            .map_err(|e| SentinelError::Storage(e.to_string()))?,
+            .map_err(|e| SkopraError::Storage(e.to_string()))?,
         DockerExportFormat::Csv => {
             let mut out = String::from("timestamp,stream,level,text\n");
             for l in &sanitized {
@@ -1442,7 +1600,7 @@ pub async fn export_docker_logs(
 
     if let Some(parent) = validated_path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| {
-            SentinelError::from_path_io(
+            SkopraError::from_path_io(
                 &parent.display().to_string(),
                 e,
                 "Choose a writable export folder.",
@@ -1450,7 +1608,7 @@ pub async fn export_docker_logs(
         })?;
     }
     std::fs::write(&validated_path, payload).map_err(|e| {
-        SentinelError::from_path_io(
+        SkopraError::from_path_io(
             &validated_path.display().to_string(),
             e,
             "Choose a writable export file path.",
@@ -1472,10 +1630,186 @@ pub async fn get_docker_events(
         .await?)
 }
 
+// ---------- Author, Registered License & Security Scanner ----------
+
+#[tauri::command]
+pub async fn get_author_license(
+    state: State<'_, AppState>,
+) -> Result<AuthorLicenseInfo, CommandError> {
+    state.guard(None)?;
+    let cfg = state.config.read().await;
+    Ok(AuthorLicenseInfo {
+        author_name: cfg.author.name.clone(),
+        email: cfg.author.email.clone(),
+        github_url: cfg.author.github_url.clone(),
+        linkedin_url: cfg.author.linkedin_url.clone(),
+        website_url: cfg.author.website_url.clone(),
+        other_profiles: cfg.author.other_profiles.clone(),
+        repository_url: "https://github.com/nithiyarasanb/skopra".to_string(),
+        license_id: "Apache-2.0".to_string(),
+        license_name: "Apache License, Version 2.0".to_string(),
+        copyright_notice: "Copyright 2026 Nithiyarasan".to_string(),
+        tagline: "See everything. Miss nothing.".to_string(),
+    })
+}
+
+#[tauri::command]
+pub async fn get_security_overview(
+    state: State<'_, AppState>,
+) -> Result<SecurityOverviewDto, CommandError> {
+    state.guard(Some(FeatureId::SecurityScanner))?;
+    let cfg = state.config.read().await.clone();
+    let clam = probe_clamav_status();
+    let mut ov = state
+        .storage
+        .query_security_overview(
+            clam,
+            cfg.security_scanner.enabled,
+            cfg.security_scanner.schedule_mode.clone(),
+            None,
+        )
+        .await?;
+    ov.next_run_at = compute_next_scan_at(&cfg.security_scanner, ov.last_run.as_ref());
+    Ok(ov)
+}
+
+#[tauri::command]
+pub async fn run_security_scan(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mode: Option<String>,
+) -> Result<ScanRunRecord, CommandError> {
+    state.guard(Some(FeatureId::SecurityScanner))?;
+    let clean_mode = match mode.as_deref().map(str::trim) {
+        Some("av_only") => "av_only",
+        Some("cve_only") => "cve_only",
+        _ => "full",
+    };
+    Ok(execute_security_scan_job(&app, "manual", clean_mode).await?)
+}
+
+#[tauri::command]
+pub async fn cancel_security_scan(state: State<'_, AppState>) -> Result<bool, CommandError> {
+    state.guard(Some(FeatureId::SecurityScanner))?;
+    let guard = state.active_scan_cancel.lock().await;
+    if let Some(ref tok) = *guard {
+        tok.cancel();
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+#[tauri::command]
+pub async fn quarantine_av_finding(
+    state: State<'_, AppState>,
+    finding_id: String,
+    confirmed: bool,
+) -> Result<AvFinding, CommandError> {
+    state.guard(Some(FeatureId::SecurityScanner))?;
+    require_confirmed(
+        confirmed,
+        "Confirm quarantining the flagged file into Skopra's protected 0700 vault.",
+    )?;
+    let mut finding = state
+        .storage
+        .get_av_finding(&finding_id)
+        .await?
+        .ok_or_else(|| SkopraError::NotFound(format!("AV finding `{finding_id}` not found")))?;
+    if finding.quarantined {
+        return Ok(finding);
+    }
+    let q_dir = state.config_manager.data_dir().join("quarantine");
+    let q_path = quarantine_threat_file(&finding.file_path, &q_dir)?;
+    let q_str = q_path.display().to_string();
+    state
+        .storage
+        .mark_av_finding_quarantined(&finding.id, &q_str)
+        .await?;
+    finding.quarantined = true;
+    finding.quarantine_path = Some(q_str);
+    Ok(finding)
+}
+
+fn validate_apt_package_name(pkg: &str) -> Result<String, SkopraError> {
+    let clean = pkg.trim();
+    if clean.is_empty()
+        || clean.len() > 128
+        || clean.starts_with('-')
+        || !clean
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '+' | '.' | '-' | ':'))
+    {
+        return Err(SkopraError::Validation(format!(
+            "Invalid package identifier `{pkg}`"
+        )));
+    }
+    Ok(clean.to_string())
+}
+
+#[tauri::command]
+pub async fn apply_cve_fix(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    package_name: String,
+    confirmed: bool,
+) -> Result<String, CommandError> {
+    state.guard(Some(FeatureId::SecurityScanner))?;
+    require_confirmed(
+        confirmed,
+        "Confirm upgrading the package via pkexec apt-get (--only-upgrade).",
+    )?;
+    let pkg = validate_apt_package_name(&package_name)?;
+
+    let out = tokio::process::Command::new("pkexec")
+        .args([
+            "apt-get",
+            "install",
+            "-y",
+            "--only-upgrade",
+            "--no-install-recommends",
+            &pkg,
+        ])
+        .output()
+        .await
+        .map_err(|e| SkopraError::Collector {
+            collector: "cve-fix".into(),
+            message: format!(
+                "Failed launching pkexec apt-get: {e}. Run manually: sudo apt-get install --only-upgrade -y {pkg}"
+            ),
+        })?;
+
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(SkopraError::Collector {
+            collector: "cve-fix".into(),
+            message: format!(
+                "Package upgrade exited without applying ({}). Manual command: sudo apt-get install --only-upgrade -y {}",
+                if stderr.is_empty() { "cancelled or denied" } else { &stderr },
+                pkg
+            ),
+        }
+        .into());
+    }
+
+    // Trigger follow-up CVE-only audit cleanly in background so Security UI refreshes automatically
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = execute_security_scan_job(&app_clone, "post-fix", "cve_only").await;
+    });
+
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let summary = stdout
+        .lines()
+        .last()
+        .map(|l| format!("Upgraded {pkg}: {l}"))
+        .unwrap_or_else(|| format!("Package `{pkg}` upgraded successfully."));
+    Ok(summary)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sentinel_core::AuthManager;
+    use skopra_core::AuthManager;
     use std::collections::{BTreeMap, HashSet};
 
     #[test]
@@ -1519,23 +1853,22 @@ mod tests {
         }
 
         // Runtime enforcement check: AuthManager locks & FeatureManager disables cleanly
-        let tmp = std::env::temp_dir().join(format!("strix_guard_test_{}.toml", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("skopra_guard_test_{}.toml", std::process::id()));
         let auth = AuthManager::new(tmp, true, 10);
-        assert!(matches!(auth.require_session(), Err(SentinelError::Locked)));
+        assert!(matches!(auth.require_session(), Err(SkopraError::Locked)));
 
-        let feats = sentinel_core::FeatureManager::new(&BTreeMap::new());
+        let feats = skopra_core::FeatureManager::new(&BTreeMap::new());
+        assert!(feats.is_enabled(FeatureId::ServiceMonitoring));
+        assert!(feats.is_enabled(FeatureId::SecurityScanner));
         for spec in COMMAND_GUARDS {
             if let Some(fid) = spec.feature {
                 if matches!(
                     fid,
-                    FeatureId::VpnManager
-                        | FeatureId::ServiceMonitoring
-                        | FeatureId::Dashboards
-                        | FeatureId::DockerLogs
+                    FeatureId::VpnManager | FeatureId::Dashboards | FeatureId::DockerLogs
                 ) {
                     assert!(matches!(
                         feats.require_feature(fid),
-                        Err(SentinelError::FeatureDisabled { .. })
+                        Err(SkopraError::FeatureDisabled { .. })
                     ));
                 }
             }

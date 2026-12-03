@@ -13,10 +13,10 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StatusBadge, severityToLevel } from "@/components/shared/StatusBadge";
-import { sentinelApi } from "@/lib/tauri";
+import { skopraApi } from "@/lib/tauri";
 import { formatDateTime } from "@/lib/utils";
 import type { JournalEntry } from "@/types/telemetry";
-import { useSentinelStore } from "@/store/useSentinelStore";
+import { useSkopraStore } from "@/store/useSkopraStore";
 
 type JournalScope = "all" | "user" | "system";
 
@@ -27,9 +27,9 @@ function parseUidInput(raw: string): number | undefined {
 }
 
 export function LogsPage() {
-  const entries = useSentinelStore((s) => s.journalEntries);
-  const retention = useSentinelStore((s) => s.journalRetention);
-  const fetchJournalLogs = useSentinelStore((s) => s.fetchJournalLogs);
+  const entries = useSkopraStore((s) => s.journalEntries);
+  const retention = useSkopraStore((s) => s.journalRetention);
+  const fetchJournalLogs = useSkopraStore((s) => s.fetchJournalLogs);
 
   const [scope, setScope] = useState<JournalScope>("all");
   const [userFilter, setUserFilter] = useState("");
@@ -41,7 +41,7 @@ export function LogsPage() {
   const [selectedEntry, setSelectedEntry] = useState<JournalEntry | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState<"json" | "csv">("json");
-  const [exportPath, setExportPath] = useState("/tmp/strix-logs.json");
+  const [exportPath, setExportPath] = useState("/tmp/skopra-logs.json");
   const [exportResult, setExportResult] = useState<string | null>(null);
 
   const runQuery = (override?: { scope?: JournalScope; userFilter?: string }) => {
@@ -121,7 +121,7 @@ export function LogsPage() {
   const doExport = async () => {
     setExportResult(null);
     try {
-      const saved = await sentinelApi.exportJournalLogs({
+      const saved = await skopraApi.exportJournalLogs({
         format: exportFormat,
         destPath: exportPath,
         minPriority: Number(priority),
@@ -252,7 +252,7 @@ export function LogsPage() {
             <div className="relative w-48">
               <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-secondary)]" />
               <Input
-                data-sentinel-search="true"
+                data-skopra-search="true"
                 placeholder="Search message (/)"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -417,7 +417,7 @@ export function LogsPage() {
                   const fmt = v as "json" | "csv";
                   setExportFormat(fmt);
                   setExportPath(
-                    fmt === "json" ? "/tmp/strix-logs.json" : "/tmp/strix-logs.csv"
+                    fmt === "json" ? "/tmp/skopra-logs.json" : "/tmp/skopra-logs.csv"
                   );
                 }}
               >

@@ -48,7 +48,7 @@ export function DockerStatusBanner({ status }: { status: DockerStatusDto | null 
       )}
       {isPerm && (
         <p className="text-[11px] text-[var(--text-secondary)]">
-          Strix never modifies system groups or `/var/run/docker.sock` ownership automatically.
+          Skopra never modifies system groups or `/var/run/docker.sock` ownership automatically.
         </p>
       )}
     </div>
