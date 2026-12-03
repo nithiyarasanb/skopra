@@ -413,6 +413,24 @@ impl SkopraStorage {
         Ok(())
     }
 
+    /// Marks any scan_runs still left in 'running' state from an earlier terminated session as interrupted.
+    pub async fn recover_stale_running_scans(&self) -> SkopraResult<u64> {
+        let now = Utc::now().timestamp();
+        let res = sqlx::query(
+            r#"UPDATE scan_runs
+               SET status = 'interrupted',
+                   finished_at = COALESCE(finished_at, ?),
+                   summary = 'Interrupted by application shutdown or restart',
+                   error = COALESCE(error, 'Previous session terminated before scan completed')
+               WHERE status = 'running'"#,
+        )
+        .bind(now)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| SkopraError::Storage(e.to_string()))?;
+        Ok(res.rows_affected())
+    }
+
     pub async fn insert_av_findings(&self, findings: &[AvFinding]) -> SkopraResult<()> {
         if findings.is_empty() {
             return Ok(());
@@ -1248,4 +1266,77 @@ impl SkopraStorage {
 
 pub fn ts_to_utc(secs: i64) -> DateTime<Utc> {
     DateTime::from_timestamp(secs, 0).unwrap_or_else(Utc::now)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn recover_stale_running_scans_marks_only_running_rows() {
+        let dir = std::env::temp_dir().join(format!("skopra_recover_scans_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let storage = SkopraStorage::connect(&dir.join("skopra.db")).await.unwrap();
+
+        let running = ScanRunRecord {
+            id: "run-running".into(),
+            started_at: Utc::now(),
+            finished_at: None,
+            trigger: "manual".into(),
+            engine: "auto".into(),
+            targets: vec!["/tmp".into()],
+            status: "running".into(),
+            files_scanned: 0,
+            threats_found: 0,
+            cves_found: 0,
+            summary: "Security scan in progress…".into(),
+            error: None,
+        };
+        let completed = ScanRunRecord {
+            id: "run-completed".into(),
+            started_at: Utc::now(),
+            finished_at: Some(Utc::now()),
+            trigger: "scheduled".into(),
+            engine: "Skopra Native Heuristics".into(),
+            targets: vec!["/tmp".into()],
+            status: "completed".into(),
+            files_scanned: 12,
+            threats_found: 0,
+            cves_found: 2,
+            summary: "Clean".into(),
+            error: None,
+        };
+        storage.insert_scan_run(&running).await.unwrap();
+        storage.insert_scan_run(&completed).await.unwrap();
+
+        let affected = storage.recover_stale_running_scans().await.unwrap();
+        assert_eq!(affected, 1);
+
+        let clam_stub = ClamAvStatus {
+            installed: false,
+            clamd_running: false,
+            clamscan_path: None,
+            freshclam_path: None,
+            signature_version: None,
+            signature_updated_at: None,
+            setup_command: String::new(),
+        };
+        let ov = storage
+            .query_security_overview(
+                clam_stub,
+                true,
+                "daily".into(),
+                None,
+            )
+            .await
+            .unwrap();
+        let rec_run = ov.recent_runs.iter().find(|r| r.id == "run-running").unwrap();
+        assert_eq!(rec_run.status, "interrupted");
+        assert!(rec_run.finished_at.is_some());
+
+        let rec_done = ov.recent_runs.iter().find(|r| r.id == "run-completed").unwrap();
+        assert_eq!(rec_done.status, "completed");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

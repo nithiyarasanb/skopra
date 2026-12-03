@@ -52,6 +52,15 @@ pub fn run() {
                 let config_manager = ConfigManager::from_xdg()?;
                 let mut config = config_manager.load_or_create()?;
                 let storage = SkopraStorage::connect(&config_manager.db_path()).await?;
+                match storage.recover_stale_running_scans().await {
+                    Ok(recovered) if recovered > 0 => {
+                        warn!(recovered, "marked interrupted security scan runs from previous session");
+                    }
+                    Err(err) => {
+                        warn!(%err, "failed recovering stale running security scans");
+                    }
+                    _ => {}
+                }
                 let existing_alerts = storage.list_alerts(None).await.unwrap_or_default();
                 let alert_engine = Arc::new(Mutex::new(AlertEngine::new(existing_alerts)));
                 let auth_manager = Arc::new(AuthManager::new(

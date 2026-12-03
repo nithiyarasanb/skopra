@@ -46,6 +46,10 @@ impl CollectorSupervisor {
         self.tokens.lock().expect("supervisor lock poisoned").keys().copied().collect()
     }
 
+    pub fn child_token(&self) -> CancellationToken {
+        self.root_cancel.child_token()
+    }
+
     pub fn shutdown_all(&self) {
         self.root_cancel.cancel();
         let mut map = self.tokens.lock().expect("supervisor lock poisoned");
@@ -76,6 +80,14 @@ impl CollectorSupervisor {
                     if fid == FeatureId::DockerLogs {
                         let st = app.state::<AppState>();
                         st.docker_streams.stop_all();
+                    }
+                    if fid == FeatureId::SecurityScanner {
+                        let st = app.state::<AppState>();
+                        if let Ok(guard) = st.active_scan_cancel.try_lock() {
+                            if let Some(ref scan_tok) = *guard {
+                                scan_tok.cancel();
+                            }
+                        };
                     }
                     info!(feature = fid.as_str(), "supervisor stopped feature collector");
                 }
@@ -218,7 +230,7 @@ async fn run_firewall_task(app: AppHandle, cancel: CancellationToken) {
 
 pub fn compute_next_scan_at(
     cfg: &SecurityScannerConfig,
-    last_run: Option<&ScanRunRecord>,
+    recent_runs: &[ScanRunRecord],
 ) -> Option<DateTime<Utc>> {
     if !cfg.enabled || cfg.schedule_mode.eq_ignore_ascii_case("manual") {
         return None;
@@ -228,8 +240,12 @@ pub fn compute_next_scan_at(
         "weekly" => 24 * 7,
         _ => i64::from(cfg.interval_hours.max(1)),
     };
-    if let Some(last) = last_run {
-        Some(last.started_at + chrono::Duration::hours(step_hours))
+    let last_finished = recent_runs
+        .iter()
+        .find(|r| matches!(r.status.as_str(), "completed" | "failed"));
+    if let Some(last) = last_finished {
+        let wait_hours = if last.status == "failed" { 1 } else { step_hours };
+        Some(last.started_at + chrono::Duration::hours(wait_hours))
     } else {
         Some(Utc::now())
     }
@@ -242,7 +258,7 @@ pub async fn execute_security_scan_job(
     mode: &str,
 ) -> SkopraResult<ScanRunRecord> {
     let state = app.state::<AppState>();
-    let scan_cancel = CancellationToken::new();
+    let scan_cancel = state.supervisor.child_token();
     {
         let mut guard = state.active_scan_cancel.lock().await;
         if let Some(ref existing) = *guard {
@@ -448,7 +464,7 @@ async fn run_security_scanner_task(app: AppHandle, cancel: CancellationToken) {
             && cfg.security_scanner.enabled
             && !cfg.security_scanner.schedule_mode.eq_ignore_ascii_case("manual")
         {
-            let clam = skopra_collectors::security::av::probe_clamav_status();
+            let clam = skopra_collectors::security::av::probe_clamav_status_async().await;
             if let Ok(ov) = state
                 .storage
                 .query_security_overview(
@@ -460,7 +476,7 @@ async fn run_security_scanner_task(app: AppHandle, cancel: CancellationToken) {
                 .await
             {
                 if let Some(next_at) =
-                    compute_next_scan_at(&cfg.security_scanner, ov.last_run.as_ref())
+                    compute_next_scan_at(&cfg.security_scanner, &ov.recent_runs)
                 {
                     if Utc::now() >= next_at {
                         info!("running scheduled security AV & CVE scan");
@@ -601,5 +617,43 @@ mod tests {
         child.cancel();
         handle.await.unwrap();
         assert!(start.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn compute_next_scan_ignores_interrupted_and_cancelled_runs() {
+        let cfg = SecurityScannerConfig::default();
+        let interrupted = ScanRunRecord {
+            id: "r1".into(),
+            started_at: Utc::now(),
+            finished_at: Some(Utc::now()),
+            trigger: "manual".into(),
+            engine: "auto".into(),
+            targets: vec![],
+            status: "interrupted".into(),
+            files_scanned: 0,
+            threats_found: 0,
+            cves_found: 0,
+            summary: String::new(),
+            error: None,
+        };
+        let next = compute_next_scan_at(&cfg, &[interrupted]).unwrap();
+        assert!(next <= Utc::now() + chrono::Duration::seconds(5));
+
+        let completed = ScanRunRecord {
+            id: "r2".into(),
+            started_at: Utc::now(),
+            finished_at: Some(Utc::now()),
+            trigger: "scheduled".into(),
+            engine: "auto".into(),
+            targets: vec![],
+            status: "completed".into(),
+            files_scanned: 10,
+            threats_found: 0,
+            cves_found: 0,
+            summary: String::new(),
+            error: None,
+        };
+        let next_after_done = compute_next_scan_at(&cfg, &[completed]).unwrap();
+        assert!(next_after_done > Utc::now() + chrono::Duration::hours(23));
     }
 }

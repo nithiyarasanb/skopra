@@ -1,13 +1,14 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::process::Command;
 use std::time::Duration;
 
 use chrono::Utc;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tracing::debug;
+use tokio::process::Command;
+use tokio::task::JoinSet;
+use tracing::{debug, warn};
 use uuid::Uuid;
 
 use skopra_core::CveFinding;
@@ -45,9 +46,11 @@ pub struct UpgradablePkg {
 
 /// Runs read-only CVE & security patch audit via `dpkg-query`, `apt list --upgradable`, `pro security-status`, and optional OSV.dev batch lookup.
 pub async fn run_cve_audit(run_id: &str, online_lookup: bool) -> Vec<CveFinding> {
-    let installed = collect_installed_packages();
-    let upgradable = collect_apt_upgradable();
-    let pro_summary = read_pro_security_status();
+    let (installed, upgradable, pro_summary) = tokio::join!(
+        collect_installed_packages(),
+        collect_apt_upgradable(),
+        read_pro_security_status(),
+    );
 
     let mut findings: Vec<CveFinding> = Vec::new();
     let now = Utc::now();
@@ -146,18 +149,48 @@ fn severity_rank(s: &str) -> u8 {
     }
 }
 
-fn collect_installed_packages() -> BTreeMap<String, String> {
+async fn run_cmd_with_timeout(
+    program: &str,
+    args: &[&str],
+    lc_all_c: bool,
+    timeout_secs: u64,
+) -> Option<Vec<u8>> {
+    let mut cmd = Command::new(program);
+    cmd.args(args);
+    cmd.kill_on_drop(true);
+    if lc_all_c {
+        cmd.env("LC_ALL", "C");
+    }
+    match tokio::time::timeout(Duration::from_secs(timeout_secs), cmd.output()).await {
+        Ok(Ok(out)) if out.status.success() => Some(out.stdout),
+        Ok(Ok(out)) => {
+            debug!(program, code = ?out.status.code(), "CVE helper command exited non-zero");
+            None
+        }
+        Ok(Err(err)) => {
+            debug!(program, %err, "CVE helper command failed to launch");
+            None
+        }
+        Err(_) => {
+            warn!(program, timeout_secs, "CVE helper command timed out; killing subprocess");
+            None
+        }
+    }
+}
+
+async fn collect_installed_packages() -> BTreeMap<String, String> {
     let mut map = BTreeMap::new();
-    let Ok(out) = Command::new("dpkg-query")
-        .args(["-W", "-f=${Package}\t${Version}\n"])
-        .output()
+    let Some(stdout) = run_cmd_with_timeout(
+        "dpkg-query",
+        &["-W", "-f=${Package}\t${Version}\n"],
+        false,
+        8,
+    )
+    .await
     else {
         return map;
     };
-    if !out.status.success() {
-        return map;
-    }
-    for line in String::from_utf8_lossy(&out.stdout).lines() {
+    for line in String::from_utf8_lossy(&stdout).lines() {
         if let Some((pkg, ver)) = line.split_once('\t') {
             map.insert(pkg.trim().to_string(), ver.trim().to_string());
         }
@@ -165,19 +198,13 @@ fn collect_installed_packages() -> BTreeMap<String, String> {
     map
 }
 
-fn collect_apt_upgradable() -> HashMap<String, UpgradablePkg> {
+async fn collect_apt_upgradable() -> HashMap<String, UpgradablePkg> {
     let mut map = HashMap::new();
-    let Ok(out) = Command::new("apt")
-        .args(["list", "--upgradable"])
-        .env("LC_ALL", "C")
-        .output()
+    let Some(stdout) = run_cmd_with_timeout("apt", &["list", "--upgradable"], true, 10).await
     else {
         return map;
     };
-    if !out.status.success() {
-        return map;
-    }
-    for line in String::from_utf8_lossy(&out.stdout).lines() {
+    for line in String::from_utf8_lossy(&stdout).lines() {
         if let Some(item) = parse_apt_upgradable_line(line) {
             map.insert(item.package.clone(), item);
         }
@@ -219,15 +246,10 @@ fn read_os_codename() -> Option<String> {
     None
 }
 
-fn read_pro_security_status() -> Option<(u64, u64)> {
-    let out = Command::new("pro")
-        .args(["security-status", "--format", "json"])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let v: Value = serde_json::from_slice(&out.stdout).ok()?;
+async fn read_pro_security_status() -> Option<(u64, u64)> {
+    let stdout =
+        run_cmd_with_timeout("pro", &["security-status", "--format", "json"], false, 12).await?;
+    let v: Value = serde_json::from_slice(&stdout).ok()?;
     let summary = v.get("summary")?.get("ua")?;
     let esm_infra = summary
         .get("esm_infra_updates")
@@ -275,6 +297,25 @@ struct OsvBatchResp {
 }
 
 async fn query_osv_cves(
+    run_id: &str,
+    installed: &BTreeMap<String, String>,
+    upgradable: &HashMap<String, UpgradablePkg>,
+) -> Vec<CveFinding> {
+    match tokio::time::timeout(
+        Duration::from_secs(14),
+        query_osv_cves_inner(run_id, installed, upgradable),
+    )
+    .await
+    {
+        Ok(findings) => findings,
+        Err(_) => {
+            warn!("OSV.dev online CVE enrichment exceeded 14s budget; returning offline apt/pro audit only");
+            Vec::new()
+        }
+    }
+}
+
+async fn query_osv_cves_inner(
     run_id: &str,
     installed: &BTreeMap<String, String>,
     upgradable: &HashMap<String, UpgradablePkg>,
@@ -335,51 +376,68 @@ async fn query_osv_cves(
         return Vec::new();
     };
 
-    let mut findings = Vec::new();
-    let mut fetched_details = 0usize;
+    let mut candidates: Vec<(String, String, String)> = Vec::new();
     for (idx, res) in batch.results.into_iter().enumerate() {
         let Some((pkg_name, inst_ver)) = targets.get(idx).copied() else {
             continue;
         };
         for vref in res.vulns.into_iter().take(3) {
-            if fetched_details >= 15 {
+            if candidates.len() >= 15 {
                 break;
             }
-            fetched_details += 1;
-            let detail_url = format!("https://api.osv.dev/v1/vulns/{}", vref.id);
-            let detail: Option<Value> = match client.get(&detail_url).send().await {
+            candidates.push((pkg_name.to_string(), inst_ver.to_string(), vref.id));
+        }
+        if candidates.len() >= 15 {
+            break;
+        }
+    }
+
+    let mut set: JoinSet<(String, String, String, Option<Value>)> = JoinSet::new();
+    for (pkg_name, inst_ver, vuln_id) in candidates {
+        let c = client.clone();
+        set.spawn(async move {
+            let detail_url = format!("https://api.osv.dev/v1/vulns/{vuln_id}");
+            let detail: Option<Value> = match c.get(&detail_url).send().await {
                 Ok(r) if r.status().is_success() => r.json().await.ok(),
                 _ => None,
             };
+            (pkg_name, inst_ver, vuln_id, detail)
+        });
+    }
 
-            let (cve_id, summary, sev, fixed_ver) = extract_osv_details(&vref.id, detail.as_ref(), upgradable.get(pkg_name));
-            let has_fix = fixed_ver.is_some();
-            let fix_command = fixed_ver.as_ref().map(|_| {
-                format!("sudo apt-get update && sudo apt-get install --only-upgrade -y {pkg_name}")
-            });
-            let recommendation = if let Some(ref fv) = fixed_ver {
-                format!("Patch available (`{fv}`). Upgrade `{pkg_name}` and restart affected services.")
-            } else {
-                format!("No upstream fixed Ubuntu package reported yet for `{pkg_name}`. Restrict network exposure or review upstream advisory `{cve_id}`.")
-            };
+    let mut findings = Vec::new();
+    while let Some(joined) = set.join_next().await {
+        let Ok((pkg_name, inst_ver, vuln_id, detail)) = joined else {
+            continue;
+        };
+        let (cve_id, summary, sev, fixed_ver) =
+            extract_osv_details(&vuln_id, detail.as_ref(), upgradable.get(&pkg_name));
+        let has_fix = fixed_ver.is_some();
+        let fix_command = fixed_ver.as_ref().map(|_| {
+            format!("sudo apt-get update && sudo apt-get install --only-upgrade -y {pkg_name}")
+        });
+        let recommendation = if let Some(ref fv) = fixed_ver {
+            format!("Patch available (`{fv}`). Upgrade `{pkg_name}` and restart affected services.")
+        } else {
+            format!("No upstream fixed Ubuntu package reported yet for `{pkg_name}`. Restrict network exposure or review upstream advisory `{cve_id}`.")
+        };
 
-            findings.push(CveFinding {
-                id: Uuid::new_v4().to_string(),
-                run_id: run_id.to_string(),
-                detected_at: Utc::now(),
-                cve_id,
-                package_name: pkg_name.to_string(),
-                installed_version: inst_ver.to_string(),
-                fixed_version: fixed_ver,
-                severity: sev,
-                cvss_score: None,
-                summary,
-                has_fix,
-                fix_command,
-                recommendation,
-                source: "osv.dev".to_string(),
-            });
-        }
+        findings.push(CveFinding {
+            id: Uuid::new_v4().to_string(),
+            run_id: run_id.to_string(),
+            detected_at: Utc::now(),
+            cve_id,
+            package_name: pkg_name,
+            installed_version: inst_ver,
+            fixed_version: fixed_ver,
+            severity: sev,
+            cvss_score: None,
+            summary,
+            has_fix,
+            fix_command,
+            recommendation,
+            source: "osv.dev".to_string(),
+        });
     }
 
     findings
@@ -451,5 +509,13 @@ mod tests {
         assert_eq!(parsed.new_version, "3.0.13-0ubuntu3.5");
         assert_eq!(parsed.installed_version, "3.0.13-0ubuntu3.4");
         assert!(parsed.is_security_repo);
+    }
+
+    #[tokio::test]
+    async fn cmd_timeout_aborts_slow_subprocess() {
+        let start = std::time::Instant::now();
+        let res = run_cmd_with_timeout("sleep", &["5"], false, 1).await;
+        assert!(res.is_none());
+        assert!(start.elapsed() < Duration::from_secs(3));
     }
 }

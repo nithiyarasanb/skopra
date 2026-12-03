@@ -16,6 +16,15 @@ use skopra_core::{AvFinding, ClamAvStatus, ScanProgressPayload, SkopraError, Sko
 const MAX_FILES_PER_SCAN: usize = 20_000;
 const MAX_READ_BYTES: usize = 256 * 1024;
 const MAX_WALK_DEPTH: usize = 6;
+const SKIP_DIR_NAMES: &[&str] = &[
+    ".git",
+    "node_modules",
+    "target",
+    ".cache",
+    "__pycache__",
+    ".venv",
+    "venv",
+];
 
 const SHELL_DROPPER_SIGNATURES: &[(&str, &str, &str)] = &[
     (
@@ -104,6 +113,21 @@ pub fn probe_clamav_status() -> ClamAvStatus {
     }
 }
 
+/// Async wrapper around `probe_clamav_status` so synchronous subprocess checks never block Tokio workers.
+pub async fn probe_clamav_status_async() -> ClamAvStatus {
+    tokio::task::spawn_blocking(probe_clamav_status)
+        .await
+        .unwrap_or_else(|_| ClamAvStatus {
+            installed: false,
+            clamd_running: false,
+            clamscan_path: None,
+            freshclam_path: None,
+            signature_version: None,
+            signature_updated_at: None,
+            setup_command: "sudo apt-get update && sudo apt-get install -y clamav clamav-daemon && sudo systemctl enable --now clamav-freshclam clamav-daemon".to_string(),
+        })
+}
+
 fn find_binary(candidates: &[&str]) -> Option<String> {
     for p in candidates {
         if Path::new(p).exists() {
@@ -139,7 +163,7 @@ where
         ));
     }
 
-    let clam = probe_clamav_status();
+    let clam = probe_clamav_status_async().await;
     let choice = engine_choice.trim().to_ascii_lowercase();
     if choice == "clamav" && !clam.installed {
         return Err(SkopraError::Validation(
@@ -164,8 +188,75 @@ where
     let mut files_scanned: u64 = 0;
     let mut engines_used: Vec<&str> = Vec::new();
 
-    if use_clamav {
-        engines_used.push(if clam.clamd_running { "ClamAV (clamd)" } else { "ClamAV (clamscan)" });
+    if use_native && !cancel.is_cancelled() {
+        engines_used.push("Skopra Native Heuristics");
+        let eicar = build_eicar_signature();
+        let max_bytes = u64::from(max_file_size_mb) * 1024 * 1024;
+        let q_canon = fs::canonicalize(quarantine_dir).ok();
+        let native_targets = validated_targets.clone();
+        let native_run_id = run_id.to_string();
+        let native_cancel = cancel.clone();
+        let (prog_tx, mut prog_rx) = tokio::sync::mpsc::unbounded_channel::<ScanProgressPayload>();
+
+        let mut native_result: Option<(u64, Vec<AvFinding>)> = None;
+        let mut handle = tokio::task::spawn_blocking(move || {
+            let mut local_files = 0u64;
+            let mut local_findings = Vec::new();
+            let mut seen_paths = HashSet::new();
+            let mut emit = |p: ScanProgressPayload| {
+                let _ = prog_tx.send(p);
+            };
+            for target in &native_targets {
+                if native_cancel.is_cancelled() {
+                    break;
+                }
+                walk_and_inspect(
+                    &native_run_id,
+                    target,
+                    0,
+                    max_bytes,
+                    q_canon.as_deref(),
+                    &eicar,
+                    &native_cancel,
+                    &mut local_files,
+                    &mut local_findings,
+                    &mut seen_paths,
+                    &mut emit,
+                );
+            }
+            if !native_cancel.is_cancelled() {
+                local_findings.extend(check_linux_persistence_vectors(&native_run_id));
+            }
+            (local_files, local_findings)
+        });
+
+        loop {
+            tokio::select! {
+                maybe_msg = prog_rx.recv() => {
+                    match maybe_msg {
+                        Some(p) => on_progress(p),
+                        None => break,
+                    }
+                }
+                res = &mut handle => {
+                    while let Ok(p) = prog_rx.try_recv() {
+                        on_progress(p);
+                    }
+                    native_result = res.ok();
+                    break;
+                }
+            }
+        }
+        if native_result.is_none() {
+            native_result = handle.await.ok();
+        }
+        if let Some((native_files, native_findings)) = native_result {
+            files_scanned = native_files;
+            findings.extend(native_findings);
+        }
+    }
+
+    if use_clamav && !cancel.is_cancelled() {
         on_progress(ScanProgressPayload {
             run_id: run_id.to_string(),
             stage: "clamav".to_string(),
@@ -176,46 +267,28 @@ where
             active: true,
         });
 
-        let clam_findings = run_clamav_cli_scan(
+        match run_clamav_cli_scan(
             run_id,
             &clam,
             &validated_targets,
             max_file_size_mb,
             cancel,
         )
-        .await?;
-        findings.extend(clam_findings);
-    }
-
-    if use_native && !cancel.is_cancelled() {
-        engines_used.push("Skopra Native Heuristics");
-        let eicar = build_eicar_signature();
-        let max_bytes = u64::from(max_file_size_mb) * 1024 * 1024;
-        let q_canon = fs::canonicalize(quarantine_dir).ok();
-
-        let mut seen_paths = HashSet::new();
-        for target in &validated_targets {
-            if cancel.is_cancelled() {
-                break;
+        .await
+        {
+            Ok(clam_findings) => {
+                engines_used.push(if clam.clamd_running {
+                    "ClamAV (clamd)"
+                } else {
+                    "ClamAV (clamscan)"
+                });
+                findings.extend(clam_findings);
             }
-            walk_and_inspect(
-                run_id,
-                target,
-                0,
-                max_bytes,
-                q_canon.as_deref(),
-                &eicar,
-                cancel,
-                &mut files_scanned,
-                &mut findings,
-                &mut seen_paths,
-                &mut on_progress,
-            );
-        }
-
-        // Persistence & preload checks
-        if !cancel.is_cancelled() {
-            findings.extend(check_linux_persistence_vectors(run_id));
+            Err(err) if use_native && !cancel.is_cancelled() => {
+                warn!(%err, "ClamAV CLI scan reached time/error guard; preserving Native Heuristics and continuing to CVE audit");
+                engines_used.push("ClamAV (partial timeout)");
+            }
+            Err(err) => return Err(err),
         }
     }
 
@@ -253,24 +326,43 @@ async fn run_clamav_cli_scan(
     };
 
     let mut cmd = tokio::process::Command::new(bin);
+    cmd.kill_on_drop(true);
     cmd.arg("--no-summary").arg("--infected").arg("--stdout");
     if use_clamd {
         cmd.arg("--fdpass");
     } else {
         cmd.arg("--recursive")
             .arg(format!("--max-filesize={}M", max_file_size_mb.clamp(1, 512)))
-            .arg(format!("--max-scansize={}M", (max_file_size_mb * 3).clamp(1, 1536)));
+            .arg(format!("--max-scansize={}M", (max_file_size_mb * 3).clamp(1, 1536)))
+            .arg("--max-scantime=8000")
+            .arg("--max-files=500")
+            .arg("--max-recursion=5")
+            .arg("--max-dir-recursion=6")
+            .arg("--exclude-dir=(^|/)(\\.git|node_modules|target|\\.cache|__pycache__|\\.venv|venv)$");
     }
     for t in targets {
         cmd.arg(t);
     }
 
+    let timeout_secs = if use_clamd { 120 } else { 45 };
     let output = tokio::select! {
         _ = cancel.cancelled() => return Err(SkopraError::Validation("Scan cancelled by user".into())),
-        res = cmd.output() => res.map_err(|e| SkopraError::Collector {
-            collector: "clamav".into(),
-            message: format!("Failed running {bin}: {e}"),
-        })?,
+        timed = tokio::time::timeout(std::time::Duration::from_secs(timeout_secs), cmd.output()) => {
+            match timed {
+                Ok(Ok(out)) => out,
+                Ok(Err(e)) => return Err(SkopraError::Collector {
+                    collector: "clamav".into(),
+                    message: format!("Failed running {bin}: {e}"),
+                }),
+                Err(_) => {
+                    warn!(bin, timeout_secs, "ClamAV CLI scan exceeded time budget; terminating subprocess");
+                    return Err(SkopraError::Collector {
+                        collector: "clamav".into(),
+                        message: format!("ClamAV scan exceeded {timeout_secs}s time budget"),
+                    });
+                }
+            }
+        }
     };
 
     // clamscan exits 0 (clean), 1 (infected found), >=2 (error)
@@ -338,6 +430,11 @@ fn walk_and_inspect<F>(
                 continue;
             }
             if ft.is_dir() {
+                if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                    if SKIP_DIR_NAMES.contains(&name) {
+                        continue;
+                    }
+                }
                 if let Some(qc) = quarantine_canon {
                     if fs::canonicalize(&path).is_ok_and(|c| c == qc) {
                         continue;
@@ -620,6 +717,46 @@ mod tests {
         let f2 = inspect_file_native("run1", &dropper_path, &eicar).expect("detect reverse shell");
         assert_eq!(f2.rule_name, "ReverseShell.BashTcp");
         assert_eq!(f2.severity, "critical");
+
+        let _ = fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn walk_and_inspect_skips_vendor_dirs() {
+        let tmp_dir = std::env::temp_dir().join(format!("skopra_av_skip_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp_dir);
+        let ignored_dir = tmp_dir.join("node_modules/pkg");
+        let scanned_dir = tmp_dir.join("scripts");
+        fs::create_dir_all(&ignored_dir).unwrap();
+        fs::create_dir_all(&scanned_dir).unwrap();
+
+        let eicar = build_eicar_signature();
+        fs::write(ignored_dir.join("ignored.txt"), &eicar).unwrap();
+        fs::write(scanned_dir.join("found.txt"), &eicar).unwrap();
+
+        let cancel = CancellationToken::new();
+        let mut files_scanned = 0u64;
+        let mut findings = Vec::new();
+        let mut seen = HashSet::new();
+        let mut noop = |_| {};
+
+        walk_and_inspect(
+            "run-skip",
+            &tmp_dir,
+            0,
+            1024 * 1024,
+            None,
+            &eicar,
+            &cancel,
+            &mut files_scanned,
+            &mut findings,
+            &mut seen,
+            &mut noop,
+        );
+
+        assert_eq!(files_scanned, 1);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0].file_path.ends_with("found.txt"));
 
         let _ = fs::remove_dir_all(&tmp_dir);
     }

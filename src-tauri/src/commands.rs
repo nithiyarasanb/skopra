@@ -16,7 +16,7 @@ use skopra_collectors::networking::vpn::{
     import_openvpn3_profile, list_openvpn3_profiles, open_https_url_in_browser,
     remove_openvpn3_profile,
 };
-use skopra_collectors::security::av::{probe_clamav_status, quarantine_threat_file};
+use skopra_collectors::security::av::{probe_clamav_status_async, quarantine_threat_file};
 use skopra_collectors::services::docker::DockerClient;
 use skopra_collectors::services::systemd::discover_systemd_services;
 use skopra_core::config::set_private_file_perms;
@@ -1659,7 +1659,7 @@ pub async fn get_security_overview(
 ) -> Result<SecurityOverviewDto, CommandError> {
     state.guard(Some(FeatureId::SecurityScanner))?;
     let cfg = state.config.read().await.clone();
-    let clam = probe_clamav_status();
+    let clam = probe_clamav_status_async().await;
     let mut ov = state
         .storage
         .query_security_overview(
@@ -1669,7 +1669,7 @@ pub async fn get_security_overview(
             None,
         )
         .await?;
-    ov.next_run_at = compute_next_scan_at(&cfg.security_scanner, ov.last_run.as_ref());
+    ov.next_run_at = compute_next_scan_at(&cfg.security_scanner, &ov.recent_runs);
     Ok(ov)
 }
 
