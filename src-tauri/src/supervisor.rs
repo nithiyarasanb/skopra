@@ -231,7 +231,7 @@ pub fn compute_next_scan_at(
     if let Some(last) = last_run {
         Some(last.started_at + chrono::Duration::hours(step_hours))
     } else {
-        Some(Utc::now() + chrono::Duration::seconds(30))
+        Some(Utc::now())
     }
 }
 
