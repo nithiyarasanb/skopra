@@ -1,0 +1,36 @@
+# Rust / Tauri build artifacts
+/target/
+src-tauri/target/
+*.rs.bk
+*.pdb
+
+# Node / Vite frontend build & dependencies
+/node_modules/
+/dist/
+.vite/
+*.tsbuildinfo
+
+# Environment & local secrets / auth / runtime state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.ovpn
+auth.toml
+*.db
+*.db-shm
+*.db-wal
+
+# OS / IDE / Logs
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+java-helper/build/
+
+# Planning & reference docs
+/plan.md
+/implement.md
+/implementation_plan.md
+*.pdf
