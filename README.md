@@ -28,4 +28,10 @@ npm run build && npm test
 cargo test --workspace
 ```
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for `.deb` packaging, upgrades, backup/restore, `packaging/reset-auth.sh`, and uninstall procedures.
+### Build & Install `.deb` Release
+```bash
+npx tauri build --bundles deb
+./packaging/install.sh
+```
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [CHANGELOG.md](CHANGELOG.md) for `.deb` / `.AppImage` releases, upgrades, backup/restore, `packaging/reset-auth.sh`, and uninstall procedures.

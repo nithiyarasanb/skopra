@@ -21,10 +21,22 @@ npx tauri build --bundles deb
 
 The generated `.deb` package is placed under `target/release/bundle/deb/`.
 
-Install via:
+Install via the release installer (verifies `SHA256SUMS.txt` when present and installs via `dpkg`/`apt`):
+
+```bash
+./packaging/install.sh "target/release/bundle/deb/Skopra_0.1.0_amd64.deb"
+```
+
+Or install manually with `dpkg`:
 
 ```bash
 sudo dpkg -i "target/release/bundle/deb/Skopra_0.1.0_amd64.deb" || sudo apt-get install -f -y
+```
+
+To build both `.deb` and `.AppImage` bundles together:
+
+```bash
+NO_STRIP=true npx tauri build --bundles deb,appimage
 ```
 
 ## 3. Desktop Launcher & Autostart
@@ -45,7 +57,7 @@ You can also create an online SQLite `VACUUM INTO` backup directly from the **Se
 ## 5. Safe Upgrade & Uninstall
 
 ```bash
-./packaging/upgrade.sh /path/to/skopra_0.1.0_amd64.deb
+./packaging/upgrade.sh target/release/bundle/deb/Skopra_0.1.0_amd64.deb
 ./packaging/uninstall.sh            # Removes app while preserving config & SQLite history
 ./packaging/uninstall.sh --purge-data  # Prompts before deleting config & SQLite history
 ```
